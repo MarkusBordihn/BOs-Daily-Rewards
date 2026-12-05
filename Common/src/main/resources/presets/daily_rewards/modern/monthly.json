@@ -1,0 +1,26 @@
+{
+  "title": "Monthly Rewards",
+  "icon": "minecraft:chest",
+  "type": "monthly",
+  "screen": "calendar",
+  "missed_days": "keep",
+  "order": 0,
+  "preview": true,
+  "shuffle": true,
+  "fill": {
+    "mode": "weighted",
+    "pools": {
+      "common": ["minecraft:bread*8", "minecraft:cooked_beef*8", "minecraft:oak_log*16", "minecraft:torch*16", "minecraft:arrow*16", "minecraft:coal*12", "minecraft:bone_meal*12", {"xp": 50}],
+      "uncommon": ["minecraft:iron_ingot*6", "minecraft:gold_ingot*4", "minecraft:emerald*4", {"loot_table": "minecraft:chests/simple_dungeon", "name": "Dungeon Loot"}],
+      "rare": ["minecraft:diamond*2", "minecraft:golden_apple", "minecraft:name_tag", "minecraft:saddle"],
+      "epic": ["minecraft:diamond*4", "minecraft:experience_bottle*16", "minecraft:totem_of_undying"],
+      "legendary": ["minecraft:enchanted_golden_apple", "minecraft:netherite_ingot"]
+    },
+    "weights": {"common": 40, "uncommon": 30, "rare": 15, "epic": 10, "legendary": 5},
+    "unlock_days": {"common": 0, "uncommon": 0, "rare": 30, "epic": 90, "legendary": 180}
+  },
+  "months": {
+    "october": ["minecraft:carved_pumpkin", "minecraft:pumpkin_pie*4"],
+    "december": ["minecraft:firework_rocket*16", "minecraft:cake"]
+  }
+}

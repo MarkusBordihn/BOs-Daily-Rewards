@@ -1,0 +1,34 @@
+{
+  "title": "Welcome Package",
+  "icon": "minecraft:barrel",
+  "type": "once",
+  "order": -1,
+  "online_minutes": 0,
+  "days": [
+    {
+      "item": "minecraft:wooden_pickaxe",
+      "name": "Starter Pickaxe",
+      "nbt": "{Enchantments:[{id:\"minecraft:efficiency\",lvl:1s}]}"
+    },
+    "minecraft:bread*16",
+    "minecraft:iron_ingot*8",
+    {
+      "item": "minecraft:red_bed",
+      "name": "Cozy Bed",
+      "nbt": "{display:{Lore:['{\"text\":\"Sleep tight!\",\"color\":\"gray\",\"italic\":false}']}}"
+    },
+    {
+      "item": "minecraft:iron_sword",
+      "name": "Protective Blade",
+      "rarity": "uncommon",
+      "nbt": "{Enchantments:[{id:\"minecraft:sharpness\",lvl:2s}]}"
+    },
+    {"item": "minecraft:diamond", "count": 2, "name": "First Diamonds", "rarity": "uncommon"},
+    {
+      "item": "minecraft:enchanted_book",
+      "name": "Completion Reward",
+      "rarity": "rare",
+      "nbt": "{StoredEnchantments:[{id:\"minecraft:fortune\",lvl:2s}],display:{Lore:['{\"text\":\"Welcome to the server!\",\"color\":\"gold\",\"italic\":false}']}}"
+    }
+  ]
+}

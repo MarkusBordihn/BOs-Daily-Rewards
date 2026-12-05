@@ -1,0 +1,773 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.dailyrewards.client.screen;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import de.markusbordihn.dailyrewards.Constants;
+import de.markusbordihn.dailyrewards.client.ClientNetworkHandler;
+import de.markusbordihn.dailyrewards.client.ClientRewardData.Day;
+import de.markusbordihn.dailyrewards.client.ClientRewardData.OlderReward;
+import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
+import de.markusbordihn.dailyrewards.client.ClientRewardData;
+import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
+import de.markusbordihn.dailyrewards.data.track.DayState;
+import de.markusbordihn.dailyrewards.data.track.MissedDayPolicy;
+import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
+import de.markusbordihn.dailyrewards.data.track.TrackType;
+import de.markusbordihn.dailyrewards.rewards.Messages;
+import de.markusbordihn.dailyrewards.rewards.RewardItems;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.format.TextStyle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.ItemStack;
+
+public abstract class RewardScreen extends Screen {
+
+  protected static final int TEXT_COLOR = Constants.FONT_COLOR_DARK_GRAY;
+  private static final int MAX_OLDER_REWARDS_TOOLTIP = 8;
+  protected static final int TEXT_LIGHT = Constants.FONT_COLOR_WHITE;
+  protected static final int TEXT_GOLD = 0xFFD24A;
+  private static final int TAB_SPACING = 30;
+  private static final int SIDE_BUTTON_SIZE = 20;
+  protected static final int SIDE_BUTTON_GAP = 4;
+  private static final int CLAIM_BUTTON_MIN_WIDTH = 84;
+  private static final int HEADER_BANNER_HEIGHT = 62;
+  private static final int HEADER_BANNER_MIN_MARGIN = 50;
+
+  protected final ScreenStyle style;
+  protected ClientRewardData data;
+  protected Track track;
+  protected int leftPos;
+  protected int topPos;
+  protected int ticks;
+  protected Button claimAllButton;
+  protected Button styleButton;
+  protected Button editorButton;
+  private ResourceLocation headerBanner;
+
+  protected RewardScreen(ScreenStyle style, ClientRewardData data, Track track) {
+    super(track.title());
+    this.style = style;
+    this.data = data;
+    this.track = track;
+  }
+
+  protected abstract int panelWidth();
+
+  protected abstract int panelHeight();
+
+  protected int centeredPanelHeight() {
+    return this.panelHeight();
+  }
+
+  protected abstract void renderPanel(GuiGraphics guiGraphics);
+
+  protected abstract void renderDays(
+      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
+
+  protected abstract Day getDayAt(double mouseX, double mouseY);
+
+  protected int footerY() {
+    return this.panelHeight() - 26;
+  }
+
+  protected int timerColor() {
+    return TEXT_COLOR;
+  }
+
+  protected boolean timerShadow() {
+    return false;
+  }
+
+  protected int titleY() {
+    return 10;
+  }
+
+  protected int titleColor() {
+    return TEXT_LIGHT;
+  }
+
+  protected boolean showsHeaderBanner() {
+    return false;
+  }
+
+  public ScreenStyle getStyle() {
+    return this.style;
+  }
+
+  public String getTrackId() {
+    return this.track.id();
+  }
+
+  public void update(ClientRewardData newData, Track newTrack) {
+    boolean hadTabs = this.hasTabs();
+    int previousPanelHeight = this.panelHeight();
+    ResourceLocation previousHeaderBanner = this.headerBanner;
+    boolean trackChanged = !newTrack.id().equals(this.track.id());
+    this.data = newData;
+    this.track = newTrack;
+    if (trackChanged) {
+      this.onTrackChanged();
+    }
+    boolean layoutChanged =
+        hadTabs != this.hasTabs()
+            || previousPanelHeight != this.panelHeight()
+            || !Objects.equals(previousHeaderBanner, this.findHeaderBanner());
+    if (layoutChanged && this.minecraft != null) {
+      this.init(this.minecraft, this.width, this.height);
+    } else {
+      this.updateButtons();
+    }
+  }
+
+  private boolean hasOlderRewardsOnly() {
+    return this.track.countClaimable() == 0 && !this.data.getOlderRewards().isEmpty();
+  }
+
+  private int maxTabs() {
+    return Math.max(1, (this.panelWidth() - 6) / TAB_SPACING);
+  }
+
+  protected void onTrackChanged() {}
+
+  protected boolean hasTabs() {
+    return this.data.getTracks().size() > 1;
+  }
+
+  @Override
+  protected void init() {
+    super.init();
+    this.headerBanner = this.findHeaderBanner();
+    this.positionPanel();
+    int buttonY = this.topPos + this.footerY();
+    int right = this.footerRight();
+    this.claimAllButton =
+        this.addRenderableWidget(
+            Button.builder(
+                    Component.translatable(Constants.TEXT_PREFIX + "claim_all"),
+                    button -> ClientNetworkHandler.claimAll(null))
+                .bounds(right - CLAIM_BUTTON_MIN_WIDTH, buttonY, CLAIM_BUTTON_MIN_WIDTH, 20)
+                .tooltip(
+                    Tooltip.create(
+                        Component.translatable(Constants.TEXT_PREFIX + "claim_all.tooltip")))
+                .build());
+    this.styleButton =
+        this.addRenderableWidget(
+            Button.builder(Component.empty(), button -> RewardScreens.switchStyle(this))
+                .bounds(right - CLAIM_BUTTON_MIN_WIDTH - 24, buttonY, 20, 20)
+                .build());
+    this.editorButton =
+        this.addRenderableWidget(
+            Button.builder(
+                    Component.empty(),
+                    button -> ClientNetworkHandler.openTrackEditor(this.track.id(), 0, 0))
+                .bounds(
+                    Math.min(
+                        this.leftPos + this.panelWidth() + SIDE_BUTTON_GAP,
+                        this.width - SIDE_BUTTON_SIZE),
+                    this.topPos,
+                    SIDE_BUTTON_SIZE,
+                    SIDE_BUTTON_SIZE)
+                .tooltip(
+                    Tooltip.create(
+                        Component.translatable(Constants.TEXT_PREFIX + "editor.button")))
+                .build());
+    this.updateButtons();
+  }
+
+  private void positionPanel() {
+    int tabSpace = this.hasTabs() ? 12 : 0;
+    int headerHeight = this.headerBannerHeight();
+    this.leftPos = (this.width - this.panelWidth()) / 2;
+    this.topPos =
+        Math.max(
+                tabSpace + 2,
+                (this.height - this.centeredPanelHeight() - headerHeight) / 2 + tabSpace / 2)
+            + headerHeight;
+  }
+
+  protected void updateButtons() {
+    if (this.claimAllButton != null) {
+      int claimable = this.data.countClaimable();
+      this.claimAllButton.active = claimable > 0;
+      Component claimLabel =
+          claimable > 0
+              ? Component.translatable(Constants.TEXT_PREFIX + "claim_all.count", claimable)
+              : Component.translatable(Constants.TEXT_PREFIX + "claim_all");
+      int claimWidth = Math.max(CLAIM_BUTTON_MIN_WIDTH, this.font.width(claimLabel) + 12);
+      this.claimAllButton.setMessage(claimLabel);
+      this.claimAllButton.setWidth(claimWidth);
+      this.claimAllButton.setX(this.footerRight() - claimWidth);
+    }
+    if (this.styleButton != null) {
+      this.styleButton.visible = this.data.isAllowSwitch();
+      if (this.claimAllButton != null) {
+        this.styleButton.setX(this.claimAllButton.getX() - 24);
+      }
+      ScreenStyle nextStyle = RewardScreens.nextStyle(this.style, this.track);
+      this.styleButton.setTooltip(
+          Tooltip.create(
+              Component.translatable(
+                  Constants.TEXT_PREFIX + "switch_style",
+                  Component.translatable(Constants.TEXT_PREFIX + "style." + nextStyle.id()))));
+    }
+    if (this.editorButton != null) {
+      this.editorButton.visible = this.canOpenEditor();
+    }
+  }
+
+  private ResourceLocation findHeaderBanner() {
+    if (!this.showsHeaderBanner()
+        || this.height < this.centeredPanelHeight() + HEADER_BANNER_HEIGHT + HEADER_BANNER_MIN_MARGIN) {
+      return null;
+    }
+
+    return BannerTextures.find(this.track);
+  }
+
+  private int headerBannerHeight() {
+    return this.headerBanner != null ? HEADER_BANNER_HEIGHT : 0;
+  }
+
+  private int tabBaseY() {
+    return this.topPos - this.headerBannerHeight();
+  }
+
+  private int footerRight() {
+    return this.leftPos + this.panelWidth() - 6;
+  }
+
+  private boolean canOpenEditor() {
+    Minecraft minecraft = Minecraft.getInstance();
+    return minecraft.player != null
+        && minecraft.player.hasPermissions(Commands.LEVEL_ADMINS)
+        && ClientNetworkHandler.canOpenTrackEditor();
+  }
+
+  @Override
+  public void tick() {
+    super.tick();
+    this.ticks++;
+  }
+
+  @Override
+  public boolean isPauseScreen() {
+    return false;
+  }
+
+  @Override
+  public void removed() {
+    super.removed();
+    if (!RewardScreens.isSwitching()) {
+      ClientNetworkHandler.sendClose();
+    }
+  }
+
+  @Override
+  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    this.renderBackground(guiGraphics);
+    RenderSystem.enableBlend();
+    this.renderTabs(guiGraphics, false);
+    this.renderHeaderBanner(guiGraphics);
+    this.renderPanel(guiGraphics);
+    this.renderTabs(guiGraphics, true);
+    this.renderTitle(guiGraphics);
+    this.renderDays(guiGraphics, mouseX, mouseY, partialTick);
+    this.renderTimer(guiGraphics);
+    super.render(guiGraphics, mouseX, mouseY, partialTick);
+    if (this.styleButton != null && this.styleButton.visible) {
+      GuiSprites.switchIcon(
+          guiGraphics, this.styleButton.getX() + 2, this.styleButton.getY() + 2);
+    }
+    if (this.editorButton != null && this.editorButton.visible) {
+      GuiSprites.icon(
+          guiGraphics,
+          this.editorButton.getX() + 2,
+          this.editorButton.getY() + 2,
+          GuiSprites.ICON_CHEST);
+    }
+    this.renderTooltips(guiGraphics, mouseX, mouseY);
+  }
+
+  private void renderHeaderBanner(GuiGraphics guiGraphics) {
+    if (this.headerBanner == null) {
+      return;
+    }
+
+    int top = this.tabBaseY();
+    guiGraphics.fill(
+        this.leftPos, top, this.leftPos + this.panelWidth(), this.topPos + 2, 0xFF000000);
+    BannerTextures.renderCentered(
+        guiGraphics,
+        this.headerBanner,
+        this.leftPos + 1,
+        top + 1,
+        this.panelWidth() - 2,
+        HEADER_BANNER_HEIGHT);
+  }
+
+  protected void renderTitle(GuiGraphics guiGraphics) {
+    MutableComponent title = this.track.title().copy();
+    if (this.track.type() == TrackType.MONTHLY && this.track.month() > 0) {
+      title.append(" - ").append(Component.literal(monthName(this.track.month())));
+    }
+    guiGraphics.drawCenteredString(
+        this.font,
+        title,
+        this.leftPos + this.panelWidth() / 2,
+        this.topPos + this.titleY(),
+        this.titleColor());
+  }
+
+  private void renderTabs(GuiGraphics guiGraphics, boolean activeOnly) {
+    if (!this.hasTabs()) {
+      return;
+    }
+    List<Track> tracks = this.data.getTracks();
+    for (int index = 0; index < tracks.size() && index < this.maxTabs(); index++) {
+      Track tabTrack = tracks.get(index);
+      boolean active = tabTrack.id().equals(this.track.id());
+      if (active == activeOnly) {
+        this.renderTab(guiGraphics, tabTrack, this.leftPos + 6 + index * TAB_SPACING, active);
+      }
+    }
+  }
+
+  private void renderTab(GuiGraphics guiGraphics, Track tabTrack, int x, boolean active) {
+    if (active) {
+      guiGraphics.blit(
+          GuiSprites.WIDGETS,
+          x,
+          this.tabBaseY() - 25,
+          GuiSprites.TAB_ACTIVE_X,
+          GuiSprites.TAB_Y,
+          GuiSprites.TAB_WIDTH,
+          GuiSprites.TAB_ACTIVE_HEIGHT);
+    } else {
+      guiGraphics.blit(
+          GuiSprites.WIDGETS,
+          x,
+          this.tabBaseY() - 24,
+          GuiSprites.TAB_INACTIVE_X,
+          GuiSprites.TAB_Y,
+          GuiSprites.TAB_WIDTH,
+          GuiSprites.TAB_INACTIVE_HEIGHT);
+    }
+    guiGraphics.renderItem(tabTrack.icon(), x + 6, this.tabBaseY() - (active ? 19 : 17));
+    if (tabTrack.countClaimable() > 0) {
+      guiGraphics.pose().pushPose();
+      guiGraphics.pose().translate(0, 0, 300);
+      guiGraphics.blit(
+          GuiSprites.WIDGETS,
+          x + 19,
+          this.tabBaseY() - 27,
+          GuiSprites.BADGE_X,
+          GuiSprites.TAB_Y,
+          GuiSprites.BADGE_SIZE,
+          GuiSprites.BADGE_SIZE);
+      guiGraphics.pose().popPose();
+    }
+  }
+
+  protected void renderTimer(GuiGraphics guiGraphics) {
+    Component text = this.getShortTimerText();
+    if (text == null) {
+      return;
+    }
+    int x = this.leftPos + 8;
+    int y = this.topPos + this.footerY() + 6;
+    GuiSprites.icon(
+        guiGraphics,
+        x,
+        y - 4,
+        this.track.countClaimable() > 0 || this.hasOlderRewardsOnly()
+            ? GuiSprites.ICON_SACK
+            : GuiSprites.ICON_CLOCK);
+    String clipped = TextClipping.clip(this.font, text.getString(), this.getTimerMaxWidth());
+    guiGraphics.drawString(this.font, clipped, x + 18, y, this.timerColor(), this.timerShadow());
+  }
+
+  private int getTimerMaxWidth() {
+    int right;
+    if (this.styleButton != null && this.styleButton.visible) {
+      right = this.styleButton.getX();
+    } else if (this.claimAllButton != null) {
+      right = this.claimAllButton.getX();
+    } else {
+      right = this.leftPos + this.panelWidth() - 8;
+    }
+    return Math.max(10, right - (this.leftPos + 26) - 4);
+  }
+
+  private boolean isOverTimer(int mouseX, int mouseY) {
+    int y = this.topPos + this.footerY();
+    return ScreenInput.isInside(
+        mouseX, mouseY, this.leftPos + 6, y, this.getTimerMaxWidth() + 20, 20);
+  }
+
+  protected Component getShortTimerText() {
+    String prefix = Constants.TEXT_PREFIX + "timer.";
+    long seconds = this.track.getRemainingSeconds();
+    if (this.track.countClaimable() > 0) {
+      return Component.translatable(prefix + "ready");
+    }
+    if (this.hasOlderRewardsOnly()) {
+      return Component.translatable(prefix + "older", this.data.getOlderRewards().size());
+    }
+    if (seconds < 0) {
+      return Component.translatable(
+          prefix + (this.track.type() == TrackType.EVENT ? "event_over" : "done"));
+    }
+    if (seconds == 0) {
+      return Component.translatable(prefix + "soon");
+    }
+    return Component.translatable(prefix + "next", Messages.formatDuration(seconds));
+  }
+
+  protected Component getStreakText() {
+    int streak = this.track.streak();
+    if (streak <= 0) {
+      return Component.translatable(Constants.TEXT_PREFIX + "streak.none");
+    }
+
+    return Messages.translatableCount("streak", streak, streak);
+  }
+
+  protected Component getTimerText() {
+    long seconds = this.track.getRemainingSeconds();
+    if (this.track.countClaimable() > 0) {
+      return Component.translatable(Constants.TEXT_PREFIX + "reward_ready");
+    }
+    if (seconds < 0) {
+      return this.track.type() == TrackType.EVENT
+          ? Component.translatable(Constants.TEXT_PREFIX + "event_finished")
+          : Component.translatable(Constants.TEXT_PREFIX + "all_rewards_received");
+    }
+    if (seconds == 0) {
+      return Component.translatable(Constants.TEXT_PREFIX + "next_reward.soon");
+    }
+    return Component.translatable(
+        Constants.TEXT_PREFIX + "next_reward.in", Messages.formatDuration(seconds));
+  }
+
+  private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+    List<Component> lines = this.getHoveredTooltip(mouseX, mouseY);
+    if (!lines.isEmpty()) {
+      guiGraphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+    }
+  }
+
+  private List<Component> getHoveredTooltip(int mouseX, int mouseY) {
+    Track tabTrack = this.getTabAt(mouseX, mouseY);
+    if (tabTrack != null) {
+      return this.getTabTooltip(tabTrack);
+    }
+    if (this.isOverTimer(mouseX, mouseY)) {
+      List<Component> timerLines = this.getTimerTooltip();
+      if (!timerLines.isEmpty()) {
+        return timerLines;
+      }
+    }
+    Day day = this.getDayAt(mouseX, mouseY);
+    return day != null ? this.getDayTooltip(day) : List.of();
+  }
+
+  private Track getTabAt(double mouseX, double mouseY) {
+    if (!this.hasTabs() || mouseY < this.tabBaseY() - 25 || mouseY >= this.tabBaseY()) {
+      return null;
+    }
+
+    int offset = (int) mouseX - this.leftPos - 6;
+    int index = offset / TAB_SPACING;
+    List<Track> tracks = this.data.getTracks();
+    if (offset < 0
+        || index >= tracks.size()
+        || index >= this.maxTabs()
+        || offset % TAB_SPACING >= GuiSprites.TAB_WIDTH) {
+      return null;
+    }
+
+    return tracks.get(index);
+  }
+
+  private List<Component> getTabTooltip(Track tabTrack) {
+    List<Component> lines = new ArrayList<>();
+    lines.add(tabTrack.title());
+    lines.add(
+        Component.translatable(
+                Constants.TEXT_PREFIX + "progress", tabTrack.progress(), tabTrack.length())
+            .withStyle(ChatFormatting.GRAY));
+    if (tabTrack.countClaimable() > 0) {
+      lines.add(
+          Messages.translatableCount(
+                  "claimable_count", tabTrack.countClaimable(), tabTrack.countClaimable())
+              .withStyle(ChatFormatting.GREEN));
+    }
+    return lines;
+  }
+
+  private List<Component> getTimerTooltip() {
+    List<Component> lines = new ArrayList<>();
+    Component timerText = this.getTimerText();
+    if (timerText != null) {
+      lines.add(timerText);
+    }
+    List<OlderReward> olderRewards = this.data.getOlderRewards();
+    if (!olderRewards.isEmpty()) {
+      lines.add(
+          Messages.translatableCount("older_rewards", olderRewards.size(), olderRewards.size())
+              .withStyle(ChatFormatting.GOLD));
+      for (int index = 0;
+          index < olderRewards.size() && index < MAX_OLDER_REWARDS_TOOLTIP;
+          index++) {
+        lines.addAll(olderRewards.get(index).lines());
+      }
+      if (olderRewards.size() > MAX_OLDER_REWARDS_TOOLTIP) {
+        lines.add(Component.literal("...").withStyle(ChatFormatting.GRAY));
+      }
+      lines.add(
+          Component.translatable(Constants.TEXT_PREFIX + "older_rewards.claim")
+              .withStyle(ChatFormatting.GREEN));
+    }
+    return lines;
+  }
+
+  protected List<Component> getDayTooltip(Day day) {
+    List<Component> lines = new ArrayList<>();
+    lines.add(this.getDayLabel(day).copy().withStyle(ChatFormatting.GOLD));
+    if (day.isRewardHidden()) {
+      lines.add(
+          Component.translatable(Constants.TEXT_PREFIX + "reward.hidden")
+              .withStyle(ChatFormatting.GRAY));
+    } else {
+      lines.addAll(day.lines());
+      if (day.rarity() != RewardRarity.COMMON) {
+        lines.add(
+            Component.translatable(Constants.TEXT_PREFIX + "rarity." + day.rarity().id())
+                .withStyle(RewardItems.getRarityColor(day.rarity())));
+      }
+    }
+    if (day.hasMilestone()) {
+      lines.add(
+          Component.translatable(Constants.TEXT_PREFIX + "milestone", day.milestone())
+              .withStyle(ChatFormatting.LIGHT_PURPLE));
+    }
+    lines.add(this.getStateLine(day));
+    return lines;
+  }
+
+  protected Component getDayLabel(Day day) {
+    if (this.track.missedDays() == MissedDayPolicy.CALENDAR
+        && this.track.type() == TrackType.MONTHLY) {
+      return Component.literal((day.index() + 1) + ". " + monthName(this.track.month()));
+    }
+    if (this.track.type() == TrackType.EVENT && !this.track.eventStart().isEmpty()) {
+      try {
+        LocalDate date = LocalDate.parse(this.track.eventStart()).plusDays(day.index());
+        return Component.literal(date.getDayOfMonth() + ". " + monthName(date.getMonthValue()));
+      } catch (RuntimeException exception) {
+        // Fall back to the day number.
+      }
+    }
+    return Component.translatable(Constants.TEXT_PREFIX + "day", day.index() + 1);
+  }
+
+  protected Component getStateLine(Day day) {
+    String prefix = Constants.TEXT_PREFIX + "state.";
+    return switch (day.state()) {
+      case CLAIMABLE ->
+          Component.translatable(prefix + "claimable").withStyle(ChatFormatting.GREEN);
+      case CLAIMED ->
+          Component.translatable(prefix + "claimed").withStyle(ChatFormatting.DARK_GREEN);
+      case TODAY -> {
+        long seconds = this.track.getRemainingSeconds();
+        yield seconds > 0
+            ? Component.translatable(prefix + "today.in", Messages.formatDuration(seconds))
+                .withStyle(ChatFormatting.YELLOW)
+            : Component.translatable(prefix + "today").withStyle(ChatFormatting.YELLOW);
+      }
+      case UPCOMING, HIDDEN -> {
+        int todayIndex = this.track.getTodayDayIndex();
+        int reference = todayIndex >= 0 ? todayIndex : this.track.progress();
+        int days = Math.max(1, day.index() - reference + (todayIndex >= 0 ? 0 : 1));
+        String upcomingKey =
+            this.track.missedDays() == MissedDayPolicy.KEEP
+                ? "state.upcoming.played"
+                : "state.upcoming";
+        yield Messages.translatableCount(upcomingKey, days, days).withStyle(ChatFormatting.GRAY);
+      }
+      case MISSED -> Component.translatable(prefix + "missed").withStyle(ChatFormatting.RED);
+      case SKIPPED ->
+          Component.translatable(prefix + "skipped").withStyle(ChatFormatting.DARK_GREEN);
+      case SKIP -> Component.translatable(prefix + "skip").withStyle(ChatFormatting.GRAY);
+      case LOCKED -> Component.translatable(prefix + "locked").withStyle(ChatFormatting.GRAY);
+      case UNLOCKED ->
+          Component.translatable(prefix + "unlocked").withStyle(ChatFormatting.DARK_GREEN);
+      case EMPTY -> Component.translatable(prefix + "empty").withStyle(ChatFormatting.DARK_GRAY);
+    };
+  }
+
+  protected void renderDayIcon(GuiGraphics guiGraphics, Day day, int x, int y) {
+    switch (day.state()) {
+      case HIDDEN -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_GIFT);
+      case SKIP, SKIPPED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_SKIP);
+      case LOCKED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_LOCK);
+      case UNLOCKED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_UNLOCK);
+      case EMPTY -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_NONE);
+      default -> {
+        if (day.isRewardHidden()) {
+          GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_GIFT);
+        } else {
+          this.renderItem(
+              guiGraphics,
+              day.item(),
+              x,
+              y,
+              day.state() == DayState.CLAIMED || day.state() == DayState.MISSED);
+        }
+        if (day.state() == DayState.CLAIMED) {
+          this.overlayIcon(guiGraphics, x, y, GuiSprites.ICON_CHECK);
+        } else if (day.state() == DayState.MISSED) {
+          this.overlayIcon(guiGraphics, x, y, GuiSprites.ICON_CROSS);
+        }
+      }
+    }
+  }
+
+  protected void renderRarityGem(GuiGraphics guiGraphics, Day day, int x, int y) {
+    if (day.isRewardHidden()) {
+      return;
+    }
+
+    switch (day.state()) {
+      case HIDDEN, SKIP, SKIPPED, LOCKED, UNLOCKED, EMPTY -> {
+        return;
+      }
+      default -> {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, 0, 200);
+        GuiSprites.rarityGem(guiGraphics, x, y, day.rarity());
+        guiGraphics.pose().popPose();
+      }
+    }
+  }
+
+  protected void renderItem(
+      GuiGraphics guiGraphics, ItemStack itemStack, int x, int y, boolean dimmed) {
+    if (itemStack == null || itemStack.isEmpty()) {
+      return;
+    }
+    guiGraphics.renderItem(itemStack, x, y);
+    guiGraphics.renderItemDecorations(this.font, itemStack, x, y);
+    if (dimmed) {
+      guiGraphics.pose().pushPose();
+      guiGraphics.pose().translate(0, 0, 250);
+      guiGraphics.fill(x, y, x + 16, y + 16, 0x88606060);
+      guiGraphics.pose().popPose();
+    }
+  }
+
+  protected void overlayIcon(GuiGraphics guiGraphics, int x, int y, int iconX) {
+    guiGraphics.pose().pushPose();
+    guiGraphics.pose().translate(0, 0, 260);
+    GuiSprites.icon(guiGraphics, x, y, iconX);
+    guiGraphics.pose().popPose();
+  }
+
+  protected void renderSparkle(GuiGraphics guiGraphics, int x, int y, int phase) {
+    guiGraphics.pose().pushPose();
+    guiGraphics.pose().translate(0, 0, 270);
+    boolean frameA = ((this.ticks + phase) / 8) % 2 == 0;
+    guiGraphics.blit(
+        GuiSprites.WIDGETS,
+        x,
+        y,
+        frameA ? GuiSprites.SPARKLE_A : GuiSprites.SPARKLE_B,
+        GuiSprites.ICON_Y,
+        7,
+        7);
+    guiGraphics.pose().popPose();
+  }
+
+  protected void blit(
+      GuiGraphics guiGraphics,
+      ResourceLocation texture,
+      int x,
+      int y,
+      int u,
+      int v,
+      int width,
+      int height) {
+    guiGraphics.blit(texture, x, y, u, v, width, height);
+  }
+
+  public static String monthName(int month) {
+    if (month < 1 || month > 12) {
+      return "";
+    }
+    Locale locale = Locale.getDefault();
+    try {
+      String languageCode = Minecraft.getInstance().getLanguageManager().getSelected();
+      locale = Locale.forLanguageTag(languageCode.replace('_', '-'));
+    } catch (RuntimeException exception) {
+      // Keep the default locale.
+    }
+    return Month.of(month).getDisplayName(TextStyle.FULL, locale);
+  }
+
+  @Override
+  public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    if (button == 0) {
+      Track selected = this.getTabAt(mouseX, mouseY);
+      if (selected != null) {
+        if (!selected.id().equals(this.track.id())) {
+          ScreenInput.playClick();
+          RewardScreens.show(this.data, selected.id());
+        }
+        return true;
+      }
+      Day day = this.getDayAt(mouseX, mouseY);
+      if (day != null && day.state() == DayState.CLAIMABLE) {
+        Minecraft.getInstance()
+            .getSoundManager()
+            .play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F));
+        ClientNetworkHandler.claimDay(this.track.id(), day.index());
+        return true;
+      }
+    }
+    return super.mouseClicked(mouseX, mouseY, button);
+  }
+}

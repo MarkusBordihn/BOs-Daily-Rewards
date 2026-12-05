@@ -1,25 +1,117 @@
-plugins {
-  id "architectury-plugin" version "3.4-SNAPSHOT"
-  id "dev.architectury.loom" version "1.6-SNAPSHOT" apply false
+buildscript {
+  // The toolkit is only published to Maven Local, so its client test plugin stays optional and a
+  // machine without it still builds and runs the game tests.
+  String toolkitPluginModule = "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}"
+  String toolkitPluginVersion = '2.3.0'
+  File toolkitPluginDirectory = new File(
+      System.getProperty('maven.repo.local', "${System.getProperty('user.home')}/.m2/repository"),
+      "de/markusbordihn/clientruntimeinterfacetoolkit/${toolkitPluginModule}/${toolkitPluginVersion}")
+  ext.clientRuntimeTestPluginAvailable = toolkitPluginDirectory.isDirectory()
+  repositories {
+    mavenLocal {
+      content {
+        includeGroup 'de.markusbordihn.clientruntimeinterfacetoolkit'
+      }
+    }
+  }
+  dependencies {
+    if (clientRuntimeTestPluginAvailable) {
+      classpath "de.markusbordihn.clientruntimeinterfacetoolkit:${toolkitPluginModule}:${toolkitPluginVersion}"
+    }
+  }
 }
 
-architectury {
-  minecraft = rootProject.minecraft_version
+long buildStartTime = System.currentTimeMillis()
+
+tasks.register('runAllGameTests') {
+  group = 'verification'
+  description = 'Runs both Fabric and Forge game tests.'
+  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+}
+
+tasks.register('fullCheck') {
+  group = 'verification'
+  description = 'Runs unit tests and the Fabric and Forge game and client tests.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', 'runAllGameTests'
+  if (clientRuntimeTestPluginAvailable) {
+    dependsOn 'allClientTests'
+  }
+
+  doLast {
+    if (!clientRuntimeTestPluginAvailable) {
+      throw new GradleException('Client test plugin not found in Maven Local, client tests did not run.')
+    }
+    // Forge 47 exits with code 0 even when mod loading crashes, only the log proves the run.
+    ['Fabric/build/gametest/logs/latest.log', 'Forge/run/gametestserver/logs/latest.log'].each { logPath ->
+      File logFile = file(logPath)
+      if (!logFile.isFile() || logFile.lastModified() < buildStartTime
+          || !logFile.getText('UTF-8').contains('required tests passed')) {
+        throw new GradleException("Game tests did not pass, see ${logPath}")
+      }
+    }
+    File clientTestIndex = file('.client_test/index.md')
+    if (!clientTestIndex.isFile() || clientTestIndex.lastModified() < buildStartTime) {
+      throw new GradleException('Client tests did not write .client_test/index.md')
+    }
+    List<String> clientTestRows = clientTestIndex.readLines().findAll { line -> line.contains('-clientTest](') }
+    ['fabric', 'forge'].each { loader ->
+      String row = clientTestRows.find { line -> line.contains("[${loader}-clientTest]") }
+      if (row == null || !row.contains('| passed |')) {
+        throw new GradleException("${loader} client tests did not pass, see .client_test/index.md")
+      }
+    }
+  }
+}
+
+tasks.register('publishModrinth') {
+  group = 'publishing'
+  description = 'Publishes Fabric and Forge (also marked for NeoForge) to Modrinth.'
+  dependsOn ':Fabric:modrinth', ':Forge:modrinth'
+}
+
+tasks.register('publishDelay') {
+  description = 'Pauses between the Modrinth and CurseForge uploads so their logs do not interleave.'
+  mustRunAfter ':Fabric:modrinth', ':Forge:modrinth'
+  doLast {
+    sleep(5000)
+  }
+}
+
+tasks.register('publishCurseForge') {
+  group = 'publishing'
+  description = 'Publishes Fabric and Forge (also marked for NeoForge) to CurseForge.'
+  dependsOn ':Fabric:curseforge', ':Forge:curseforge'
+}
+
+tasks.register('publishMods') {
+  group = 'publishing'
+  description = 'Runs fullCheck, then publishes to Modrinth and CurseForge.'
+  dependsOn 'fullCheck', 'publishModrinth', 'publishDelay', 'publishCurseForge'
 }
 
 subprojects {
-  apply plugin: "dev.architectury.loom"
-
-  dependencies {
-    minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
-    // The following line declares the mojmap mappings, you may use other mappings as well
-    mappings loom.officialMojangMappings()
-    // The following line declares the yarn mappings you may select this one as well.
-    // mappings "net.fabricmc:yarn:@YARN_MAPPINGS@:v2"
+  // mustRunAfter alone would still upload after a failed check when Gradle runs with --continue.
+  tasks.matching { task -> task.name == 'modrinth' || task.name == 'curseforge' }.configureEach { uploadTask ->
+    mustRunAfter rootProject.tasks.named('fullCheck')
+    onlyIf {
+      Task fullCheckTask = rootProject.tasks.getByName('fullCheck')
+      !gradle.taskGraph.hasTask(fullCheckTask)
+          || (fullCheckTask.state.executed && fullCheckTask.state.failure == null)
+    }
   }
+  tasks.matching { task -> task.name == 'curseforge' }.configureEach { uploadTask ->
+    mustRunAfter rootProject.tasks.named('publishDelay')
+  }
+
+  apply plugin: 'java'
+
+  java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+  java.withSourcesJar()
+  java.withJavadocJar()
 
   repositories {
     mavenCentral()
+    mavenLocal()
     maven {
       url "https://www.cursemaven.com"
       content {
@@ -27,26 +119,28 @@ subprojects {
       }
     }
   }
-}
 
-allprojects {
-  apply plugin: "java"
-  apply plugin: "architectury-plugin"
-  apply plugin: "maven-publish"
-
-  base {
-    archivesName = "${rootProject.mod_id}-${rootProject.minecraft_version}"
+  tasks.register('wrapper', Wrapper) {
+    gradleVersion = '8.14.8'
+    distributionSha256Sum = '94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651'
+    distributionType = Wrapper.DistributionType.BIN
   }
-
-  version = "${rootProject.version_major}.${rootProject.version_minor}.${rootProject.version_patch}"
-  group = rootProject.vendor_name
 
   tasks.withType(JavaCompile).configureEach {
-    options.encoding = "UTF-8"
-    options.release.set(17)
+    options.encoding = 'UTF-8'
   }
 
-  java {
-    withSourcesJar()
+  tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
   }
+
+  tasks.withType(Javadoc).configureEach {
+    enabled = false
+  }
+
+  tasks.register("prepareKotlinBuildScriptModel") {}
+}
+
+if (clientRuntimeTestPluginAvailable) {
+  apply plugin: 'de.markusbordihn.clientruntimeinterfacetoolkit.client-test'
 }

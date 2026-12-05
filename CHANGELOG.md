@@ -1,0 +1,39 @@
+# Changelog for Daily Rewards (1.20.1)
+
+## Note
+
+This change log includes the summarized changes. For the full changelog, please go to
+the [GitHub History][history] instead.
+
+### 6.0.0
+
+⚠️ Complete rewrite for Fabric, Forge and NeoForge 1.20.1. Configs and player progress of 5.x are
+migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
+
+- Fixed #16, #18, #43 and #44 by reporting invalid config values instead of replacing them.
+- Fixed #4, #7 and #28 by removing the reward slots, rewards are claimed with a click.
+- Fixed #5 by handling empty and invalid fill item lists, loot bags no longer use rare items.
+- Fixed #27 and #50 by separating client and server code and identifying players by UUID.
+- Fixed #34 and #49 by adding `classicView` to choose the view of the classic screen.
+- Fixed #40 by storing the online time in the world, it no longer resets on death or travel.
+- Fixed rewards leaking between worlds, lost unknown items and broken tracks stopping the server.
+- Changed the configuration to `daily_rewards.cfg` and one JSON file per reward track.
+- Changed the reward day to use a configurable time zone and reset hour.
+- Changed unclaimed rewards to stay claimable after the month (`keepUnclaimedRewards`).
+- Changed the order of this month's open rewards, it is generated again after the update.
+- Removed `/DailyRewards` (use `/dailyrewards`) and the 5.x marker items, leftovers turn into air.
+- Added reward tracks (`monthly`, `weekly`, `streak`, `once`, `event`) in config and data packs.
+- Added missed day handling per track and streak milestones beyond 31 days (#19, #33).
+- Added commands, loot tables, XP, NBT items, several rewards per day and rarity pools (#17, #35).
+- Added the presets `modern`, `classic` and `server` with welcome package and Christmas tracks.
+- Added calendar, streak, advent calendar, banner and classic screens to choose from (#24).
+- Added hidden rewards, advent doors and tracks with `preview` off reveal nothing in advance.
+- Added toasts, a "Claim all" button and one combined chat message for granted rewards.
+- Added an inventory button, a key binding (#30) and an in game track editor (#31).
+- Added `/dailyrewards access` (#26, #38) and `show` for command blocks and NPCs (#6, #29).
+- Added commands to manage tracks and backups and to test tracks without waiting.
+- Added join hints with the time left (`joinReminder`) and a chat fallback for vanilla clients.
+- Added Japanese and completed Portuguese, Russian and Chinese translations (#41, #47, #51).
+  They are machine translated, corrections are welcome.
+
+[history]: https://github.com/MarkusBordihn/BOs-Daily-Rewards/commits/

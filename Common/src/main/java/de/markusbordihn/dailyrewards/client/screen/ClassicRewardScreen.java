@@ -1,0 +1,508 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.dailyrewards.client.screen;
+
+import de.markusbordihn.dailyrewards.Constants;
+import de.markusbordihn.dailyrewards.client.ClientNetworkHandler;
+import de.markusbordihn.dailyrewards.client.ClientRewardData.Day;
+import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
+import de.markusbordihn.dailyrewards.client.ClientRewardData;
+import de.markusbordihn.dailyrewards.core.LegacyConfigMigrator;
+import de.markusbordihn.dailyrewards.data.config.ClassicView;
+import de.markusbordihn.dailyrewards.data.track.DayState;
+import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+public class ClassicRewardScreen extends RewardScreen {
+
+  private static final int WIDTH = 176;
+  private static final int HEIGHT = 174;
+  private static final int TEXT_MAX_WIDTH = WIDTH - 12;
+  private static final float SLOT_STEP = 22.5F;
+  private static final int SLOT_START_X = 10;
+  private static final int WINDOW = 7;
+  private static final int DAYS_BEFORE_PROGRESS = 4;
+  private static final int DAYS_AFTER_PROGRESS = 2;
+  private static final int TITLE_BAR_OVERLAP = 8;
+  private static final int CHEST_ICON_V = 40;
+  private static final int NO_MARKER = -1;
+
+  private static final int SIDE_TAB_WIDTH = 32;
+  private static final int SIDE_TAB_HEIGHT = 28;
+  private static final int SIDE_TAB_TOP = 18;
+  private static final int SIDE_TAB_V = 64;
+  private static final int SIDE_TAB_V_SELECTED = 92;
+  private static final int SIDE_TAB_PANEL_OVERLAP = 4;
+
+  private static ClassicView playerChosenView = null;
+
+  private ClassicView view;
+  private Track hoveredTrack;
+
+  public ClassicRewardScreen(ClientRewardData data, Track track) {
+    super(ScreenStyle.CLASSIC, data, track);
+    boolean openedByTestCommand = data.getTestStyle() != null;
+    ClassicView initialView =
+        !openedByTestCommand && playerChosenView != null
+            ? playerChosenView
+            : data.getClassicView();
+    this.view = this.isAvailable(initialView) ? initialView : ClassicView.COMPACT;
+  }
+
+  @Override
+  protected int panelWidth() {
+    return WIDTH;
+  }
+
+  @Override
+  protected int panelHeight() {
+    return HEIGHT;
+  }
+
+  @Override
+  protected int titleY() {
+    return 5;
+  }
+
+  @Override
+  protected boolean hasTabs() {
+    List<String> compactTrackIds = new ArrayList<>();
+    for (Track compactTrack : this.getCompactTracks()) {
+      compactTrackIds.add(compactTrack.id());
+    }
+    for (Track otherTrack : this.data.getTracks()) {
+      if (!compactTrackIds.contains(otherTrack.id())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private Track getSecondTrack() {
+    String otherId =
+        LegacyConfigMigrator.SPECIAL_TRACK_ID.equals(this.track.id())
+            ? LegacyConfigMigrator.DEFAULT_TRACK_ID
+            : LegacyConfigMigrator.SPECIAL_TRACK_ID;
+    Track other = this.data.getTrack(otherId);
+    return other != null && !other.id().equals(this.track.id()) ? other : null;
+  }
+
+  private List<Track> getCompactTracks() {
+    List<Track> tracks = new ArrayList<>();
+    Track second = this.getSecondTrack();
+    if (second != null && LegacyConfigMigrator.SPECIAL_TRACK_ID.equals(this.track.id())) {
+      tracks.add(second);
+      tracks.add(this.track);
+    } else {
+      tracks.add(this.track);
+      if (second != null) {
+        tracks.add(second);
+      }
+    }
+    return tracks;
+  }
+
+  private Track getViewTrack() {
+    List<Track> tracks = this.getCompactTracks();
+    return this.view == ClassicView.SPECIAL_OVERVIEW && tracks.size() > 1
+        ? tracks.get(1)
+        : tracks.get(0);
+  }
+
+  private boolean isAvailable(ClassicView checkView) {
+    return checkView != null
+        && (checkView != ClassicView.SPECIAL_OVERVIEW || this.getCompactTracks().size() > 1);
+  }
+
+  private List<ClassicView> getViews() {
+    List<ClassicView> views = new ArrayList<>();
+    for (ClassicView classicView : ClassicView.values()) {
+      if (this.isAvailable(classicView)) {
+        views.add(classicView);
+      }
+    }
+    return views;
+  }
+
+  @Override
+  public void update(ClientRewardData newData, Track newTrack) {
+    super.update(newData, newTrack);
+    if (newData.getTestStyle() != null && this.isAvailable(newData.getClassicView())) {
+      this.view = newData.getClassicView();
+    }
+  }
+
+  @Override
+  protected void onTrackChanged() {
+    if (!this.isAvailable(this.view)) {
+      this.view = ClassicView.COMPACT;
+    }
+  }
+
+  @Override
+  protected void renderPanel(GuiGraphics guiGraphics) {
+    this.renderSideTabs(guiGraphics, false);
+
+    guiGraphics.blit(
+        GuiSprites.VANILLA_CHEST, this.leftPos, this.topPos + TITLE_BAR_OVERLAP, 0, 0, WIDTH, 17);
+    for (int y = 25; y < HEIGHT - 7; y += 8) {
+      guiGraphics.blit(
+          GuiSprites.VANILLA_CHEST,
+          this.leftPos,
+          this.topPos + y,
+          0,
+          127,
+          WIDTH,
+          Math.min(8, HEIGHT - 7 - y));
+    }
+    guiGraphics.blit(
+        GuiSprites.VANILLA_CHEST, this.leftPos, this.topPos + HEIGHT - 7, 0, 215, WIDTH, 7);
+    switch (this.view) {
+      case COMPACT ->
+          guiGraphics.blit(
+              this.getCompactTracks().size() > 1
+                  ? GuiSprites.CLASSIC_COMPACT_COMBINED
+                  : GuiSprites.CLASSIC_COMPACT,
+              this.leftPos + 1,
+              this.topPos,
+              0,
+              0,
+              WIDTH,
+              140);
+      case OVERVIEW ->
+          guiGraphics.blit(
+              GuiSprites.CLASSIC_OVERVIEW, this.leftPos + 1, this.topPos, 0, 0, WIDTH, 17);
+      case SPECIAL_OVERVIEW ->
+          guiGraphics.blit(
+              GuiSprites.CLASSIC_SPECIAL_OVERVIEW, this.leftPos + 1, this.topPos, 0, 0, WIDTH, 17);
+    }
+
+    this.renderSideTabs(guiGraphics, true);
+  }
+
+  private void renderSideTabs(GuiGraphics guiGraphics, boolean selectedOnly) {
+    List<ClassicView> views = this.getViews();
+    if (views.size() < 2) {
+      return;
+    }
+    for (int index = 0; index < views.size(); index++) {
+      ClassicView tabView = views.get(index);
+      boolean selected = tabView == this.view;
+      if (selected != selectedOnly) {
+        continue;
+      }
+      int x = this.sideTabX();
+      int y = this.sideTabY(index);
+      // First, middle and last tab have different borders in the vanilla texture.
+      int u = index == 0 ? 0 : index == views.size() - 1 ? 2 * SIDE_TAB_WIDTH : SIDE_TAB_WIDTH;
+      guiGraphics.blit(
+          GuiSprites.VANILLA_ADVANCEMENT_TABS,
+          x,
+          y,
+          u,
+          selected ? SIDE_TAB_V_SELECTED : SIDE_TAB_V,
+          SIDE_TAB_WIDTH,
+          SIDE_TAB_HEIGHT);
+      switch (tabView) {
+        case COMPACT -> guiGraphics.renderItem(new ItemStack(Items.CLOCK), x + 10, y + 6);
+        case OVERVIEW ->
+            guiGraphics.renderItem(this.getCompactTracks().get(0).icon(), x + 10, y + 6);
+        case SPECIAL_OVERVIEW ->
+            guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 7, y + 2, 0, CHEST_ICON_V, 32, 32);
+      }
+      Track tabTrack = this.getTrackOfView(tabView);
+      if (tabTrack != null && tabTrack.countClaimable() > 0 && !selected) {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(0, 0, 300);
+        guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 2, y + 2, 0, 0, 8, 8);
+        guiGraphics.pose().popPose();
+      }
+    }
+  }
+
+  private Track getTrackOfView(ClassicView tabView) {
+    List<Track> tracks = this.getCompactTracks();
+    return switch (tabView) {
+      case COMPACT -> null;
+      case OVERVIEW -> tracks.get(0);
+      case SPECIAL_OVERVIEW -> tracks.size() > 1 ? tracks.get(1) : null;
+    };
+  }
+
+  private int sideTabX() {
+    return this.leftPos - SIDE_TAB_WIDTH + SIDE_TAB_PANEL_OVERLAP;
+  }
+
+  private int sideTabY(int index) {
+    return this.topPos + SIDE_TAB_TOP + index * SIDE_TAB_HEIGHT;
+  }
+
+  @Override
+  protected void renderTitle(GuiGraphics guiGraphics) {
+    Track titleTrack = this.view == ClassicView.COMPACT ? this.track : this.getViewTrack();
+    Component title =
+        titleTrack.progress() > 0
+            ? Component.translatable(Constants.TEXT_PREFIX + "reward_screen", titleTrack.progress())
+            : Component.translatable(Constants.TEXT_PREFIX + "reward_screen_none");
+    guiGraphics.drawString(
+        this.font, title, this.leftPos + 10, this.topPos + this.titleY(), TEXT_LIGHT, true);
+  }
+
+  @Override
+  protected void renderTimer(GuiGraphics guiGraphics) {
+    // Rendered per section.
+  }
+
+  @Override
+  protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    if (this.view != ClassicView.COMPACT) {
+      this.renderOverview(guiGraphics, this.getViewTrack());
+      return;
+    }
+    List<Track> tracks = this.getCompactTracks();
+    boolean combined = tracks.size() > 1;
+    for (int section = 0; section < tracks.size(); section++) {
+      Track sectionTrack = tracks.get(section);
+      int titleY = combined ? (section == 0 ? 29 : 94) : 59;
+      int slotY = titleY + 16;
+      int timerY = titleY + (section == 0 ? 38 : 39);
+      Component sectionTitle =
+          Component.translatable(
+              Constants.TEXT_PREFIX
+                  + (section == 0 ? "daily_rewards.title" : "special_rewards.title"),
+              sectionTrack.progress());
+      if (!sectionTrack.id().equals(LegacyConfigMigrator.DEFAULT_TRACK_ID)
+          && !sectionTrack.id().equals(LegacyConfigMigrator.SPECIAL_TRACK_ID)) {
+        sectionTitle = sectionTrack.title().copy().append(" (" + sectionTrack.progress() + ")");
+      }
+      this.drawCentered(guiGraphics, sectionTitle, this.topPos + titleY, TEXT_COLOR);
+
+      for (Slot slot : this.getSlots(sectionTrack, slotY)) {
+        this.renderClassicSlot(guiGraphics, slot.day(), slot.x(), slot.y());
+      }
+      this.renderSectionTimer(guiGraphics, sectionTrack, this.topPos + timerY);
+    }
+  }
+
+  private void renderSectionTimer(GuiGraphics guiGraphics, Track sectionTrack, int y) {
+    Component timer = this.withTrack(sectionTrack, this::getTimerText);
+    if (timer == null) {
+      return;
+    }
+
+    if (this.font.width(timer) > TEXT_MAX_WIDTH) {
+      timer = this.withTrack(sectionTrack, this::getShortTimerText);
+    }
+    this.drawCentered(guiGraphics, timer, y, 0x666666);
+  }
+
+  private void drawCentered(GuiGraphics guiGraphics, Component text, int y, int color) {
+    String clipped = TextClipping.clip(this.font, text.getString(), TEXT_MAX_WIDTH);
+    int x = this.leftPos + WIDTH / 2 - this.font.width(clipped) / 2;
+    guiGraphics.drawString(this.font, clipped, x, y, color, false);
+  }
+
+  private <T> T withTrack(Track otherTrack, Supplier<T> supplier) {
+    Track previous = this.track;
+    this.track = otherTrack;
+    try {
+      return supplier.get();
+    } finally {
+      this.track = previous;
+    }
+  }
+
+  private List<Slot> getSlots(Track sectionTrack, int slotY) {
+    List<Slot> slots = new ArrayList<>();
+    List<Day> days = sectionTrack.days();
+    int progress = sectionTrack.progress();
+    int start = Math.max(0, progress - DAYS_BEFORE_PROGRESS);
+    int stop = Math.min(days.size() - 1, progress + DAYS_AFTER_PROGRESS);
+    int count = stop - start + 1;
+    float x = SLOT_START_X + (WINDOW - count) * SLOT_STEP;
+    for (int index = start; index <= stop; index++) {
+      slots.add(new Slot(days.get(index), this.leftPos + (int) x, this.topPos + slotY));
+      x += SLOT_STEP;
+    }
+    return slots;
+  }
+
+  private void renderClassicSlot(GuiGraphics guiGraphics, Day day, int x, int y) {
+    guiGraphics.blit(GuiSprites.VANILLA_CHEST, x - 1, y - 1, 7, 17, 18, 18);
+    int markerX = classicMarkerX(day.state());
+    if (markerX == NO_MARKER && day.isRewardHidden()) {
+      markerX = GuiSprites.CLASSIC_MARKER_HIDDEN;
+    }
+    if (markerX == NO_MARKER) {
+      GuiSprites.rarityFrame(guiGraphics, x - 1, y - 1, day.rarity());
+      guiGraphics.renderItem(day.item(), x, y);
+      guiGraphics.renderItemDecorations(this.font, day.item(), x, y);
+    } else {
+      GuiSprites.classicMarker(guiGraphics, x, y, markerX);
+    }
+    if (day.state() == DayState.CLAIMABLE) {
+      guiGraphics.pose().pushPose();
+      guiGraphics.pose().translate(0, 0, 260);
+      guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 12, y - 5, 0, 0, 8, 8);
+      guiGraphics.pose().popPose();
+    } else if (!day.state().isPast()) {
+      guiGraphics.pose().pushPose();
+      guiGraphics.pose().translate(0, 0, 250);
+      guiGraphics.fill(x - 1, y - 1, x + 17, y + 17, 0x80AAAAAA);
+      guiGraphics.pose().popPose();
+    }
+  }
+
+  private static int classicMarkerX(DayState state) {
+    return switch (state) {
+      case CLAIMED -> GuiSprites.CLASSIC_MARKER_TAKEN;
+      case HIDDEN -> GuiSprites.CLASSIC_MARKER_HIDDEN;
+      case SKIP -> GuiSprites.CLASSIC_MARKER_SKIP;
+      case SKIPPED -> GuiSprites.CLASSIC_MARKER_SKIPPED;
+      case LOCKED -> GuiSprites.CLASSIC_MARKER_LOCK;
+      case UNLOCKED -> GuiSprites.CLASSIC_MARKER_UNLOCK;
+      case EMPTY, MISSED -> GuiSprites.CLASSIC_MARKER_EMPTY;
+      default -> NO_MARKER;
+    };
+  }
+
+  private void renderOverview(GuiGraphics guiGraphics, Track viewTrack) {
+    for (Day day : viewTrack.days()) {
+      int boxX = this.overviewX(day.index());
+      int boxY = this.overviewY(day.index());
+      guiGraphics.blit(GuiSprites.CLASSIC_ICONS, boxX, boxY, 0, 11, 20, 29);
+      this.renderClassicSlot(guiGraphics, day, boxX + 2, boxY + 2);
+      String number = Integer.toString(day.index() + 1);
+      guiGraphics.drawString(
+          this.font, number, boxX + 10 - this.font.width(number) / 2, boxY + 19, TEXT_COLOR, false);
+    }
+    this.renderSectionTimer(guiGraphics, viewTrack, this.topPos + 140);
+  }
+
+  private int overviewX(int index) {
+    return this.leftPos + 6 + Math.round((index % 8) * 20.5F);
+  }
+
+  private int overviewY(int index) {
+    return this.topPos + (index / 8) * 30 + 19;
+  }
+
+  @Override
+  protected Day getDayAt(double mouseX, double mouseY) {
+    if (this.view != ClassicView.COMPACT) {
+      Track viewTrack = this.getViewTrack();
+      for (Day day : viewTrack.days()) {
+        if (ScreenInput.isInside(
+            mouseX, mouseY, this.overviewX(day.index()), this.overviewY(day.index()), 20, 29)) {
+          this.hoveredTrack = viewTrack;
+          return day;
+        }
+      }
+      return null;
+    }
+    List<Track> tracks = this.getCompactTracks();
+    boolean combined = tracks.size() > 1;
+    for (int section = 0; section < tracks.size(); section++) {
+      int slotY = (combined ? (section == 0 ? 29 : 94) : 59) + 16;
+      for (Slot slot : this.getSlots(tracks.get(section), slotY)) {
+        if (ScreenInput.isInside(mouseX, mouseY, slot.x() - 1, slot.y() - 1, 18, 18)) {
+          this.hoveredTrack = tracks.get(section);
+          return slot.day();
+        }
+      }
+    }
+    return null;
+  }
+
+  @Override
+  protected List<Component> getDayTooltip(Day day) {
+    Track tooltipTrack = this.hoveredTrack != null ? this.hoveredTrack : this.track;
+    return this.withTrack(tooltipTrack, () -> super.getDayTooltip(day));
+  }
+
+  private ClassicView getSideTabAt(double mouseX, double mouseY) {
+    List<ClassicView> views = this.getViews();
+    if (views.size() < 2) {
+      return null;
+    }
+
+    for (int index = 0; index < views.size(); index++) {
+      if (ScreenInput.isInside(
+          mouseX,
+          mouseY,
+          this.sideTabX(),
+          this.sideTabY(index),
+          SIDE_TAB_WIDTH - SIDE_TAB_PANEL_OVERLAP,
+          SIDE_TAB_HEIGHT)) {
+        return views.get(index);
+      }
+    }
+    return null;
+  }
+
+  @Override
+  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.render(guiGraphics, mouseX, mouseY, partialTick);
+    ClassicView tabView = this.getSideTabAt(mouseX, mouseY);
+    if (tabView != null) {
+      guiGraphics.renderTooltip(this.font, this.getSideTabTooltip(tabView), mouseX, mouseY);
+    }
+  }
+
+  private Component getSideTabTooltip(ClassicView tabView) {
+    return switch (tabView) {
+      case COMPACT -> Component.translatable(Constants.TEXT_PREFIX + "classic.compact");
+      case OVERVIEW ->
+          Component.translatable(Constants.TEXT_PREFIX + "open_default_reward_screen.info");
+      case SPECIAL_OVERVIEW ->
+          Component.translatable(Constants.TEXT_PREFIX + "open_special_reward_screen.info");
+    };
+  }
+
+  @Override
+  public boolean mouseClicked(double mouseX, double mouseY, int button) {
+    if (button == 0) {
+      ClassicView tabView = this.getSideTabAt(mouseX, mouseY);
+      if (tabView != null) {
+        if (tabView != this.view) {
+          this.view = tabView;
+          playerChosenView = tabView;
+          ScreenInput.playClick();
+        }
+        return true;
+      }
+      Day day = this.getDayAt(mouseX, mouseY);
+      if (day != null && day.state() == DayState.CLAIMABLE && this.hoveredTrack != null) {
+        ScreenInput.playClick();
+        ClientNetworkHandler.claimDay(this.hoveredTrack.id(), day.index());
+        return true;
+      }
+    }
+    return super.mouseClicked(mouseX, mouseY, button);
+  }
+
+  private record Slot(Day day, int x, int y) {}
+}

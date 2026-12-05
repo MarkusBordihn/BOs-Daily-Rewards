@@ -1,0 +1,22 @@
+{
+  "title": "Monthly Rewards",
+  "icon": "minecraft:gold_ingot",
+  "type": "monthly",
+  "screen": "calendar",
+  "missed_days": "keep",
+  "order": 0,
+  "preview": true,
+  "shuffle": false,
+  "fill": {
+    "mode": "repeat"
+  },
+  "days": [
+    {"command": "give %player% minecraft:emerald 5", "icon": "minecraft:emerald", "name": "5 Emeralds"},
+    {"command": "xp add %player% 100 points", "icon": "minecraft:experience_bottle", "name": "100 XP"},
+    "minecraft:bread*16",
+    {"commands": ["give %player% minecraft:iron_ingot 8", "give %player% minecraft:coal 16"], "icon": "minecraft:iron_ingot", "name": "Mining Kit"},
+    {"loot_table": "minecraft:chests/village/village_weaponsmith", "name": "Weaponsmith Loot"},
+    "minecraft:golden_apple",
+    {"command": "give %player% minecraft:diamond 1", "icon": "minecraft:diamond", "name": "Diamond", "rarity": "rare"}
+  ]
+}

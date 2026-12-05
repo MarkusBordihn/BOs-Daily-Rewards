@@ -1,0 +1,25 @@
+{
+  "title": "Special Rewards",
+  "icon": "minecraft:nether_star",
+  "type": "monthly",
+  "screen": "classic",
+  "missed_days": "keep",
+  "order": 1,
+  "preview": true,
+  "players": [],
+  "fill": { "mode": "repeat" },
+  "months": {
+    "january": ["minecraft:cooked_salmon", "minecraft:cake", "minecraft:cookie"],
+    "february": ["minecraft:cake", "minecraft:cookie"],
+    "march": ["minecraft:cake", "minecraft:cookie"],
+    "april": ["minecraft:egg", "minecraft:cake", "minecraft:cookie"],
+    "may": ["minecraft:cake", "minecraft:cookie"],
+    "june": ["minecraft:cake", "minecraft:cookie"],
+    "july": ["minecraft:cake", "minecraft:cookie"],
+    "august": ["minecraft:cake", "minecraft:cookie"],
+    "september": ["minecraft:cake", "minecraft:cookie"],
+    "october": ["minecraft:cake", "minecraft:cookie"],
+    "november": ["minecraft:cake", "minecraft:cookie"],
+    "december": ["minecraft:cake", "minecraft:cookie"]
+  }
+}

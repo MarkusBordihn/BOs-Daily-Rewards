@@ -1,0 +1,31 @@
+{
+  "title": "Advent Calendar",
+  "icon": "minecraft:cake",
+  "type": "event",
+  "screen": "advent",
+  "missed_days": "calendar",
+  "order": 2,
+  "start": "12-01",
+  "end": "12-24",
+  "online_minutes": 5,
+  "days": [
+    "minecraft:cookie*8", "minecraft:snowball*16", "minecraft:spruce_sapling*4", "minecraft:sweet_berries*16",
+    "minecraft:lantern*4",
+    [
+      {
+        "item": "minecraft:leather_boots",
+        "name": "St. Nicholas Boots",
+        "rarity": "rare",
+        "nbt": "{display:{color:11546150},Enchantments:[{id:\"minecraft:feather_falling\",lvl:2s}]}"
+      },
+      "minecraft:cookie*12",
+      "minecraft:gold_ingot*4"
+    ],
+    "minecraft:pumpkin_pie*4", "minecraft:red_wool*8",
+    "minecraft:firework_rocket*8", "minecraft:blue_ice*4", "minecraft:glow_berries*8", "minecraft:emerald*3",
+    "minecraft:cake", "minecraft:powder_snow_bucket", "minecraft:jukebox", "minecraft:music_disc_cat",
+    "minecraft:golden_carrot*8", "minecraft:candle*6", "minecraft:bell", "minecraft:diamond*2",
+    "minecraft:golden_apple*2", "minecraft:fox_spawn_egg", "minecraft:experience_bottle*16",
+    {"item": "minecraft:elytra", "rarity": "epic", "name": "Christmas Wings"}
+  ]
+}

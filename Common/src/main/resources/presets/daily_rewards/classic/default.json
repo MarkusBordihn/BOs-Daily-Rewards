@@ -1,0 +1,22 @@
+{
+  "title": "Daily Rewards",
+  "icon": "minecraft:chest",
+  "type": "monthly",
+  "screen": "classic",
+  "missed_days": "keep",
+  "preview": true,
+  "shuffle": true,
+  "fill": {
+    "mode": "random",
+    "normal": ["minecraft:cooked_beef*16", "minecraft:iron_ingot*8", "minecraft:oak_log*16", "minecraft:white_wool*4", "minecraft:gold_ingot*8", "minecraft:wheat_seeds*16", "minecraft:pumpkin_seeds*16", "minecraft:melon_seeds*16", "minecraft:beetroot_seeds*16", "minecraft:arrow*32"],
+    "rare": ["minecraft:diamond", "minecraft:quartz*3", "minecraft:spyglass"],
+    "rare_chance": 7,
+    "loot_bag": [],
+    "loot_bag_chance": 15
+  },
+  "months": {
+    "january": ["minecraft:oak_log*32", "minecraft:cooked_salmon*16", "minecraft:white_wool*16", "minecraft:cake"],
+    "may": ["minecraft:egg*16"],
+    "december": ["minecraft:firework_rocket*32"]
+  }
+}

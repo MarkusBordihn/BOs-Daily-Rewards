@@ -1,0 +1,27 @@
+{
+  "title": "Christmas",
+  "icon": "minecraft:spruce_sapling",
+  "type": "event",
+  "screen": "advent",
+  "missed_days": "calendar",
+  "order": 3,
+  "start": "12-25",
+  "end": "12-26",
+  "online_minutes": 5,
+  "days": [
+    [
+      {"item": "minecraft:diamond", "count": 3, "name": "Christmas Diamonds", "rarity": "rare"},
+      "minecraft:cake",
+      "minecraft:firework_rocket*16"
+    ],
+    [
+      {
+        "item": "minecraft:enchanted_book",
+        "name": "Boxing Day Book",
+        "rarity": "rare",
+        "nbt": "{StoredEnchantments:[{id:\"minecraft:mending\",lvl:1s}]}"
+      },
+      "minecraft:cookie*16"
+    ]
+  ]
+}

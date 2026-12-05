@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "id": "daily_rewards",
+  "version": "${version}",
+  "name": "Daily Rewards",
+  "description": "Rewards your players for playing: monthly calendars, login streaks and advent calendars with easy JSON configuration, commands and loot tables.",
+  "authors": [
+    "Markus Bordihn"
+  ],
+  "contact": {
+    "homepage": "https://www.curseforge.com/minecraft/mc-mods/daily-rewards",
+    "sources": "https://github.com/MarkusBordihn/BOs-Daily-Rewards",
+    "issues": "https://github.com/MarkusBordihn/BOs-Daily-Rewards/issues"
+  },
+  "license": "MIT",
+  "icon": "logo.png",
+  "environment": "*",
+  "accessWidener": "daily_rewards.accesswidener",
+  "entrypoints": {
+    "main": [
+      "de.markusbordihn.dailyrewards.DailyRewards"
+    ],
+    "client": [
+      "de.markusbordihn.dailyrewards.DailyRewardsClient"
+    ],
+    "fabric-gametest": [
+      "de.markusbordihn.dailyrewards.gametest.SmokeTest",
+      "de.markusbordihn.dailyrewards.gametest.RewardTests"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.15.0",
+    "fabric-api": "*",
+    "minecraft": "1.20.1",
+    "java": ">=17"
+  }
+}

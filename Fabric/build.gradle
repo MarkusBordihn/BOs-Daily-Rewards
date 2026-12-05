@@ -1,0 +1,122 @@
+plugins {
+  id 'fabric-loom' version "${fabric_loom}"
+  id 'maven-publish'
+  id 'net.darkhax.curseforgegradle' version '1.1.28'
+  id 'nu.studer.credentials' version '3.0'
+  id "com.modrinth.minotaur" version "2.+"
+}
+
+archivesBaseName = "${mod_id}-fabric-${minecraft_version}"
+
+dependencies {
+  minecraft "com.mojang:minecraft:${minecraft_version}"
+  mappings loom.officialMojangMappings()
+  modImplementation "net.fabricmc:fabric-loader:${fabric_loader_version}"
+  modApi "net.fabricmc.fabric-api:fabric-api:${fabric_version}"
+
+  // Include Common code
+  implementation project(":Common")
+
+  // Additional helpful Mods for development (runtime dependency)
+  if (project.hasProperty('fabric_jei_mod') && project.fabric_jei_mod) {
+    modRuntimeOnly("curse.maven:jei-238222:${project.fabric_jei_mod}")
+  }
+  if (project.hasProperty('fabric_spark_mod') && project.fabric_spark_mod) {
+    modRuntimeOnly("curse.maven:spark-361579:${project.fabric_spark_mod}")
+  }
+}
+
+loom {
+  accessWidenerPath = file("src/main/resources/daily_rewards.accesswidener")
+
+  // Run configurations
+  runs {
+    client {
+      client()
+      setConfigName("Fabric Client")
+      property("fabric.logging.markers", "REGISTRIES")
+      property("fabric.log.level", "debug")
+      property("mixin.debug.verbose", "false")
+      property("mixin.debug.export", "false")
+      ideConfigGenerated(true)
+      runDir("run")
+    }
+    server {
+      server()
+      setConfigName("Fabric Server")
+      property("fabric.logging.markers", "REGISTRIES")
+      property("fabric.log.level", "debug")
+      property("mixin.debug.verbose", "false")
+      property("mixin.debug.export", "false")
+      ideConfigGenerated(true)
+      runDir("run")
+    }
+    gameTest {
+      server()
+      name "Game Test"
+      vmArg "-Dfabric-api.gametest"
+      runDir "build/gametest"
+    }
+  }
+}
+
+processResources {
+  from project(":Common").sourceSets.main.resources
+  inputs.property "version", project.version
+
+  filesMatching("fabric.mod.json") {
+    expand "version": project.version
+  }
+}
+
+tasks.withType(JavaCompile).configureEach {
+  source(project(":Common").sourceSets.main.allSource)
+}
+
+publishing {
+  publications {
+    mavenJava(MavenPublication) {
+      groupId project.group
+      artifactId project.archivesBaseName
+      version project.version
+      from components.java
+    }
+  }
+}
+
+// CurseForge Publishing
+if (project.hasProperty('curseforge_project_id') && project.curseforge_project_id) {
+  tasks.register('curseforge', net.darkhax.curseforgegradle.TaskPublishCurseForge) {
+    group = 'publishing'
+    description = 'Uploads to CurseForge'
+    apiToken = "${credentials.forKey('curseforge_api_token')}"
+
+    def mainFile = upload(project.curseforge_project_id, remapJar)
+    mainFile.changelogType = 'markdown'
+    mainFile.changelog = rootProject.file("CHANGELOG.md").text
+    mainFile.releaseType = "${project.curseforge_release_type}"
+    mainFile.addEnvironment("Client", "Server")
+    mainFile.addModLoader('Fabric')
+    mainFile.addModLoader('Quilt')
+    mainFile.addRequirement('fabric-api')
+    mainFile.addGameVersion("${project.minecraft_version}")
+  }
+}
+
+// Modrinth Publishing
+if (project.hasProperty('modrinth_project_id') && project.modrinth_project_id) {
+  modrinth {
+    token = "${credentials.forKey('modrinth_api_token')}"
+    projectId = "${project.modrinth_project_id}"
+    versionNumber = "${version}"
+    versionType = "${project.modrinth_release_type}"
+    versionName = "${project.mod_name} ${project.version}"
+    changelog = rootProject.file("CHANGELOG.md").text
+    uploadFile = remapJar
+    gameVersions = ["${minecraft_version}"]
+    loaders = ["fabric", "quilt"]
+    dependencies {
+      required.project "fabric-api"
+    }
+  }
+}

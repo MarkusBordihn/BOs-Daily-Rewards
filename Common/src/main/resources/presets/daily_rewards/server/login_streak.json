@@ -1,0 +1,22 @@
+{
+  "title": "Login Streak",
+  "icon": "minecraft:blaze_powder",
+  "type": "streak",
+  "screen": "streak",
+  "missed_days": "reset",
+  "order": 1,
+  "online_minutes": 10,
+  "days": [
+    "minecraft:bread*8",
+    "minecraft:iron_ingot*4",
+    ["minecraft:gold_ingot*4", {"xp": 30}],
+    "minecraft:experience_bottle*8",
+    "minecraft:emerald*3",
+    "minecraft:golden_carrot*8",
+    {"item": "minecraft:diamond", "count": 2, "rarity": "rare"}
+  ],
+  "milestones": {
+    "30": [{"item": "minecraft:enchanted_golden_apple", "rarity": "epic"}],
+    "100": [{"item": "minecraft:netherite_scrap", "count": 2, "rarity": "epic"}]
+  }
+}

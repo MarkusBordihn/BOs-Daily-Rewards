@@ -1,0 +1,712 @@
+/*
+ * Copyright 2026 Markus Bordihn
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+ * associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all copies or
+ * substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package de.markusbordihn.dailyrewards.gametest;
+
+import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
+import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import de.markusbordihn.dailyrewards.Constants;
+import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
+import de.markusbordihn.dailyrewards.core.LegacyConfigMigrator;
+import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
+import de.markusbordihn.dailyrewards.core.TrackLogic;
+import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
+import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
+import de.markusbordihn.dailyrewards.data.rewards.StoredItem;
+import de.markusbordihn.dailyrewards.data.track.DayState;
+import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
+import de.markusbordihn.dailyrewards.data.track.TrackState;
+import de.markusbordihn.dailyrewards.rewards.PlayerSessions;
+import de.markusbordihn.dailyrewards.rewards.RewardItems;
+import de.markusbordihn.dailyrewards.rewards.RewardManager;
+import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
+import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
+import de.markusbordihn.dailyrewards.saveddata.ItemStorage;
+import de.markusbordihn.dailyrewards.saveddata.LegacyDataMigrator;
+import de.markusbordihn.dailyrewards.saveddata.RewardSavedData;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.gametest.framework.GameTestAssertException;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.players.ServerOpList;
+import net.minecraft.server.players.ServerOpListEntry;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+
+public class RewardGameTests {
+
+  private static final int MINECRAFT_1_16_5_DATA_VERSION = 2586;
+
+  private RewardGameTests() {}
+
+  public static void claimedItemKeepsNbtAndOnceTrackCompletes(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_once",
+            "{\"type\":\"once\",\"notify_reward\":false,\"days\":[{\"item\":"
+                + "\"minecraft:diamond_sword\",\"nbt\":\"{Damage:7,DailyRewardsGift:1b}\"}]}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    LocalDate today = RewardManager.today();
+
+    helper.assertTrue(
+        RewardManager.grant(serverPlayer, track, today, false), "Once track was not granted");
+    helper.assertTrue(
+        RewardManager.claimAll(serverPlayer, track.id(), false) == 1,
+        "Granted reward was not claimed");
+
+    ItemStack sword = findItem(serverPlayer, Items.DIAMOND_SWORD);
+    helper.assertFalse(sword.isEmpty(), "Claimed sword is missing in the inventory");
+    helper.assertTrue(sword.getDamageValue() == 7, "Damage of the claimed sword was lost");
+    helper.assertTrue(
+        sword.getTag() != null && sword.getTag().getBoolean("DailyRewardsGift"),
+        "Custom NBT of the claimed sword was lost");
+
+    TrackState state = trackState(serverPlayer, track);
+    helper.assertTrue(TrackLogic.isComplete(track, state, today), "Once track is not complete");
+    helper.assertFalse(
+        RewardManager.grant(serverPlayer, track, today, true),
+        "Completed once track was granted again");
+    helper.succeed();
+  }
+
+  public static void storedItemsAreUpgradedByDataFixer(GameTestHelper helper) {
+    CompoundTag swordTag = new CompoundTag();
+    swordTag.putInt("Damage", 3);
+    StoredItem storedItem = new StoredItem("minecraft:diamond_sword", 1, swordTag.toString());
+    Tag encoded =
+        ItemStorage.currentCodec().encodeStart(NbtOps.INSTANCE, storedItem).result().orElse(null);
+    helper.assertTrue(encoded != null, "Stored item could not be encoded");
+    StoredItem decoded =
+        ItemStorage.currentCodec().parse(NbtOps.INSTANCE, encoded).result().orElse(null);
+    helper.assertTrue(storedItem.equals(decoded), "Round trip changed the item: " + decoded);
+
+    CompoundTag legacyItem = new CompoundTag();
+    legacyItem.putString("id", "minecraft:grass_path");
+    legacyItem.putInt("Count", 3);
+    StoredItem upgraded =
+        ItemStorage.codec(MINECRAFT_1_16_5_DATA_VERSION)
+            .parse(NbtOps.INSTANCE, legacyItem)
+            .result()
+            .orElse(null);
+    helper.assertTrue(
+        upgraded != null && upgraded.id().equals("minecraft:dirt_path") && upgraded.count() == 3,
+        "Data fixer did not upgrade grass_path: " + upgraded);
+    helper.succeed();
+  }
+
+  public static void weightedPoolsUnlockByPlayedDays(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_weighted",
+            "{\"type\":\"weekly\",\"notify_reward\":false,\"fill\":{\"mode\":\"weighted\","
+                + "\"pools\":{\"legendary\":[\"nether_star\"]}}}");
+    LocalDate today = RewardManager.today();
+
+    ServerPlayer newPlayer = createMockPlayer(helper);
+    helper.assertTrue(
+        RewardManager.grant(newPlayer, track, today, false), "Weighted track was not granted");
+    helper.assertTrue(
+        trackState(newPlayer, track).pending().isEmpty(),
+        "Legendary pool was unlocked for a new player");
+
+    ServerPlayer veteranPlayer = createMockPlayer(helper);
+    RewardManager.getData()
+        .updateTrack(
+            veteranPlayer.getUUID(),
+            track.id(),
+            state -> state.withPeriodKey("gametest-previous").withTotalDays(180));
+    helper.assertTrue(
+        RewardManager.grant(veteranPlayer, track, today, false),
+        "Weighted track was not granted to the veteran");
+    List<PendingReward> pending = trackState(veteranPlayer, track).pending();
+    helper.assertTrue(
+        pending.size() == 1
+            && pending.get(0).entries().get(0).id().equals("minecraft:nether_star")
+            && pending.get(0).entries().get(0).rarity() == RewardRarity.LEGENDARY,
+        "Legendary pool was not unlocked after 180 days: " + pending);
+    helper.succeed();
+  }
+
+  public static void legacyMarkerItemsAreSkipped(GameTestHelper helper) {
+    for (String markerId :
+        List.of("daily_rewards:lock_day", "daily_rewards:skip_day", "daily_rewards:empty")) {
+      CompoundTag markerItem = new CompoundTag();
+      markerItem.putString("id", markerId);
+      markerItem.putByte("Count", (byte) 1);
+      helper.assertTrue(
+          RewardItems.fromItemStack(ItemStack.of(markerItem)) == null,
+          "Legacy marker " + markerId + " was imported as reward");
+    }
+
+    CompoundTag rewardItem = new CompoundTag();
+    rewardItem.putString("id", "minecraft:diamond");
+    rewardItem.putByte("Count", (byte) 2);
+    RewardEntry entry = RewardItems.fromItemStack(ItemStack.of(rewardItem));
+    helper.assertTrue(
+        entry != null && entry.id().equals("minecraft:diamond") && entry.count() == 2,
+        "Legacy reward item was not imported: " + entry);
+    helper.succeed();
+  }
+
+  public static void editorOpensOnlyForAdmins(GameTestHelper helper) {
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    GameProfile gameProfile = serverPlayer.getGameProfile();
+    int month = RewardManager.today().getMonthValue();
+    PlayerSessions.setClientMod(serverPlayer.getUUID(), true);
+
+    TrackEditorService.open(serverPlayer, null, month, 0);
+    helper.assertFalse(TrackEditorService.canEdit(serverPlayer), "Player without op can edit");
+    helper.assertTrue(
+        PlayerSessions.getOpenEditor(serverPlayer.getUUID()) == null,
+        "Editor was opened without permission");
+
+    // GameTestServer.getOperatorUserPermissionLevel returns 0, so PlayerList.op grants no rights.
+    ServerOpList operators = helper.getLevel().getServer().getPlayerList().getOps();
+    operators.add(new ServerOpListEntry(gameProfile, Commands.LEVEL_ADMINS, false));
+    try {
+      helper.assertTrue(TrackEditorService.canEdit(serverPlayer), "Admin cannot edit");
+      TrackEditorService.open(serverPlayer, null, month, 0);
+      helper.assertTrue(
+          PlayerSessions.getOpenEditor(serverPlayer.getUUID()) != null,
+          "Editor was not opened for an admin");
+    } finally {
+      TrackEditorService.close(serverPlayer);
+      operators.remove(gameProfile);
+    }
+    helper.succeed();
+  }
+
+  public static void debugCommandsShiftDayAndPrepareProgress(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_debug_time",
+            "{\"type\":\"weekly\",\"notify_reward\":false,\"fill\":{\"mode\":\"weighted\","
+                + "\"pools\":{\"common\":[\"bread\"]}}}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    CommandSourceStack adminSource =
+        helper.getLevel().getServer().createCommandSourceStack().withEntity(serverPlayer);
+    try {
+      runCommand(helper, adminSource, "debug time set 2030-03-12");
+      LocalDate firstDay = RewardManager.today();
+      helper.assertTrue(
+          firstDay.equals(LocalDate.of(2030, 3, 12)), "Reward day was not moved: " + firstDay);
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, track, firstDay, false), "First day was not granted");
+      helper.assertFalse(
+          RewardManager.grant(serverPlayer, track, firstDay, false), "Day was granted twice");
+
+      runCommand(helper, adminSource, "debug time add 1 days");
+      LocalDate secondDay = RewardManager.today();
+      helper.assertTrue(
+          secondDay.equals(firstDay.plusDays(1)), "Reward day did not advance: " + secondDay);
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, track, secondDay, false), "Next day was not granted");
+      helper.assertTrue(
+          trackState(serverPlayer, track).streak() == 2,
+          "Streak did not continue: " + trackState(serverPlayer, track));
+
+      runCommand(helper, adminSource, "debug online @s 30");
+      helper.assertTrue(
+          RewardManager.getOnlineSeconds(
+                  RewardManager.getData().profile(serverPlayer.getUUID()), secondDay)
+              == 30 * 60,
+          "Online time was not set");
+
+      runCommand(helper, adminSource, "debug time reset");
+      helper.assertTrue(RewardManager.getTimeOffset().isZero(), "Reward time was not reset");
+    } finally {
+      RewardManager.setTimeOffset(Duration.ZERO);
+    }
+
+    TrackDefinition registeredTrack = TrackRegistry.getFirst();
+    helper.assertTrue(registeredTrack != null, "No reward track is installed");
+    runCommand(helper, adminSource, "debug played @s " + registeredTrack.id() + " 180");
+    helper.assertTrue(
+        trackState(serverPlayer, registeredTrack).totalDays() == 180, "Played days were not set");
+    helper.succeed();
+  }
+
+  public static void debugCommandsNeedAdminPermission(GameTestHelper helper) {
+    CommandSourceStack playerSource = createMockPlayer(helper).createCommandSourceStack();
+    helper.assertFalse(
+        canRunCommand(helper, playerSource, "debug time"), "Players can shift the reward time");
+    helper.assertFalse(
+        canRunCommand(
+            helper, playerSource.withPermission(Commands.LEVEL_GAMEMASTERS), "debug time"),
+        "Game masters can shift the reward time");
+    helper.assertTrue(
+        canRunCommand(helper, playerSource.withPermission(Commands.LEVEL_ADMINS), "debug time"),
+        "Admins cannot shift the reward time");
+    helper.succeed();
+  }
+
+  public static void playerCommandsCanBeDisabled(GameTestHelper helper) {
+    CommandSourceStack playerSource = createMockPlayer(helper).createCommandSourceStack();
+    boolean allowPlayerCommand = DailyRewardsConfig.allowPlayerCommand;
+    try {
+      DailyRewardsConfig.allowPlayerCommand = false;
+      helper.assertFalse(
+          canRunCommand(helper, playerSource, "claim"), "Players can claim without permission");
+      helper.assertFalse(
+          canRunCommand(helper, playerSource, "open"), "Players can open without permission");
+      helper.assertTrue(
+          canRunCommand(
+              helper, playerSource.withPermission(Commands.LEVEL_GAMEMASTERS), "claim"),
+          "Game masters cannot claim with allowPlayerCommand=false");
+
+      DailyRewardsConfig.allowPlayerCommand = true;
+      helper.assertTrue(canRunCommand(helper, playerSource, "claim"), "Players cannot claim");
+      helper.assertTrue(canRunCommand(helper, playerSource, "open"), "Players cannot open");
+    } finally {
+      DailyRewardsConfig.allowPlayerCommand = allowPlayerCommand;
+    }
+    helper.succeed();
+  }
+
+  public static void trackPermissionsLimitEligiblePlayers(GameTestHelper helper) {
+    ServerPlayer listedPlayer = createMockPlayer(helper);
+    ServerPlayer otherPlayer = createMockPlayer(helper);
+    LocalDate today = RewardManager.today();
+    TrackDefinition listTrack =
+        parseTrack(
+            helper,
+            "gametest_players",
+            "{\"type\":\"weekly\",\"players\":[\""
+                + listedPlayer.getUUID()
+                + "\"],\"days\":[\"bread\"]}");
+    helper.assertTrue(
+        RewardManager.isEligible(listedPlayer, listTrack, today), "Listed player is not eligible");
+    helper.assertFalse(
+        RewardManager.isEligible(otherPlayer, listTrack, today), "Unlisted player is eligible");
+
+    TrackDefinition staffTrack =
+        parseTrack(
+            helper,
+            "gametest_staff",
+            "{\"type\":\"weekly\",\"permission_level\":2,\"days\":[\"bread\"]}");
+    helper.assertFalse(
+        RewardManager.isEligible(otherPlayer, staffTrack, today), "Player without op is eligible");
+    GameProfile gameProfile = otherPlayer.getGameProfile();
+    ServerOpList operators = helper.getLevel().getServer().getPlayerList().getOps();
+    operators.add(new ServerOpListEntry(gameProfile, Commands.LEVEL_GAMEMASTERS, false));
+    try {
+      helper.assertTrue(
+          RewardManager.isEligible(otherPlayer, staffTrack, today), "Game master is not eligible");
+    } finally {
+      operators.remove(gameProfile);
+    }
+    helper.succeed();
+  }
+
+  public static void adventCalendarGivesStNicholasAndChristmasRewards(GameTestHelper helper) {
+    TrackDefinition advent = loadPresetTrack("gametest_advent", "modern", "advent");
+    TrackDefinition christmas = loadPresetTrack("gametest_christmas", "modern", "christmas");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    CommandSourceStack adminSource =
+        helper.getLevel().getServer().createCommandSourceStack().withEntity(serverPlayer);
+    try {
+      runCommand(helper, adminSource, "debug time set 2030-11-30");
+      helper.assertFalse(
+          RewardManager.isEligible(serverPlayer, advent, RewardManager.today()),
+          "Advent calendar is open before December");
+
+      runCommand(helper, adminSource, "debug time set 2030-12-01");
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, advent, RewardManager.today(), false),
+          "First door was not granted");
+
+      runCommand(helper, adminSource, "debug time set 2030-12-06");
+      LocalDate december6 = RewardManager.today();
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, advent, december6, false),
+          "St. Nicholas door was not granted");
+      List<DayState> dayStates =
+          TrackLogic.dayStates(
+              advent,
+              trackState(serverPlayer, advent),
+              december6,
+              TrackLogic.plan(advent, december6, RewardManager.getSeed()));
+      helper.assertTrue(dayStates.get(1) == DayState.MISSED, "Skipped door is not missed");
+      helper.assertTrue(
+          RewardManager.claimAll(serverPlayer, advent.id(), false) == 4,
+          "Advent doors were not claimed");
+      ItemStack boots = findItem(serverPlayer, Items.LEATHER_BOOTS);
+      helper.assertTrue(
+          boots.getHoverName().getString().equals("St. Nicholas Boots"),
+          "St. Nicholas boots are missing: " + boots);
+      helper.assertTrue(
+          findItem(serverPlayer, Items.COOKIE).getCount() >= 12, "Cookies of the boots are missing");
+
+      runCommand(helper, adminSource, "debug time set 2030-12-24");
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, advent, RewardManager.today(), false),
+          "Last door was not granted");
+      RewardManager.claimAll(serverPlayer, advent.id(), false);
+      helper.assertFalse(
+          findItem(serverPlayer, Items.ELYTRA).isEmpty(), "Christmas Eve elytra is missing");
+
+      runCommand(helper, adminSource, "debug time set 2030-12-25");
+      LocalDate december25 = RewardManager.today();
+      helper.assertFalse(
+          RewardManager.isEligible(serverPlayer, advent, december25),
+          "Advent calendar is still open on Christmas Day");
+      helper.assertTrue(
+          RewardManager.isEligible(serverPlayer, christmas, december25),
+          "Christmas track is not open on Christmas Day");
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, christmas, december25, false),
+          "Christmas Day was not granted");
+    } finally {
+      RewardManager.setTimeOffset(Duration.ZERO);
+    }
+    helper.succeed();
+  }
+
+  public static void unclaimedRewardsExpireOnLoginWhenConfigured(GameTestHelper helper) {
+    TrackDefinition track = TrackRegistry.getFirst();
+    helper.assertTrue(track != null, "No reward track is installed");
+    LocalDate today = RewardManager.today();
+    PendingReward oldReward =
+        new PendingReward("gametest-old", 0, List.of(RewardEntry.item("minecraft:bread", 1)));
+    boolean keepUnclaimedRewards = DailyRewardsConfig.keepUnclaimedRewards;
+    try {
+      for (boolean keep : List.of(true, false)) {
+        ServerPlayer serverPlayer = createMockPlayer(helper);
+        RewardManager.getData()
+            .updateTrack(
+                serverPlayer.getUUID(),
+                track.id(),
+                state ->
+                    state
+                        .withPeriodKey(TrackLogic.periodKey(track, today))
+                        .withPending(List.of(oldReward)));
+        DailyRewardsConfig.keepUnclaimedRewards = keep;
+        RewardManager.handlePlayerLoginEvent(serverPlayer);
+        RewardManager.handlePlayerLogoutEvent(serverPlayer);
+        helper.assertTrue(
+            trackState(serverPlayer, track).pending().isEmpty() != keep,
+            "keepUnclaimedRewards=" + keep + " was ignored on login");
+      }
+    } finally {
+      DailyRewardsConfig.keepUnclaimedRewards = keepUnclaimedRewards;
+    }
+    helper.succeed();
+  }
+
+  public static void legacyPlayerDataIsImportedOnce(GameTestHelper helper) {
+    LocalDate today = RewardManager.today();
+    UUID uuid = UUID.randomUUID();
+    CompoundTag diamond = new CompoundTag();
+    diamond.putString("id", "minecraft:diamond");
+    diamond.putByte("Count", (byte) 2);
+    CompoundTag lockDay = new CompoundTag();
+    lockDay.putString("id", "daily_rewards:lock_day");
+    lockDay.putByte("Count", (byte) 1);
+    ListTag rewardItems = new ListTag();
+    rewardItems.add(diamond);
+    rewardItems.add(lockDay);
+    CompoundTag entry = new CompoundTag();
+    entry.putString("YearMonthUser", today.getYear() + "-" + today.getMonthValue() + ":" + uuid);
+    entry.putInt("RewardedDays", 2);
+    entry.putString(
+        "LastRewardedDay",
+        today.getYear() + "-" + today.getMonthValue() + "-" + today.getDayOfMonth());
+    entry.put("RewardItems", rewardItems);
+    ListTag userRewards = new ListTag();
+    userRewards.add(entry);
+    CompoundTag legacyData = new CompoundTag();
+    legacyData.put("UserRewards", userRewards);
+    CompoundTag root = new CompoundTag();
+    root.put("data", legacyData);
+
+    Path dataFolder = null;
+    try {
+      dataFolder = Files.createTempDirectory("daily_rewards_legacy");
+      NbtIo.writeCompressed(root, dataFolder.resolve(Constants.MOD_ID + "_user.dat").toFile());
+      RewardSavedData data = new RewardSavedData();
+      helper.assertTrue(
+          LegacyDataMigrator.migrate(dataFolder, data) == 1, "5.x player data was not imported");
+      TrackState state = data.profile(uuid).trackState(LegacyConfigMigrator.DEFAULT_TRACK_ID);
+      helper.assertTrue(
+          state.rewardedDays().equals(List.of(0, 1)), "Rewarded days were lost: " + state);
+      helper.assertTrue(
+          state.lastRewardDate().equals(today.toString()), "Last reward date was lost: " + state);
+      helper.assertTrue(
+          state.pending().size() == 1
+              && state.pending().get(0).entries().get(0).id().equals("minecraft:diamond"),
+          "Unclaimed 5.x reward was not imported: " + state.pending());
+      helper.assertTrue(
+          LegacyDataMigrator.migrate(dataFolder, data) == 0, "5.x player data was imported twice");
+    } catch (IOException exception) {
+      throw new GameTestAssertException("Unable to write 5.x test data: " + exception);
+    } finally {
+      deleteFolder(dataFolder);
+    }
+    helper.succeed();
+  }
+
+  public static void commandExperienceAndLootTableRewardsAreDelivered(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_special_rewards",
+            "{\"type\":\"once\",\"notify_reward\":false,\"days\":[[{\"command\":\"give @s"
+                + " minecraft:emerald 5\",\"icon\":\"minecraft:emerald\"},{\"xp\":50},"
+                + "{\"loot_table\":\"minecraft:chests/simple_dungeon\"}]]}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+
+    helper.assertTrue(
+        RewardManager.grant(serverPlayer, track, RewardManager.today(), false),
+        "Reward day was not granted");
+    helper.assertTrue(
+        RewardManager.claimAll(serverPlayer, track.id(), false) == 3,
+        "Not all rewards of the day were claimed");
+    helper.assertTrue(
+        findItem(serverPlayer, Items.EMERALD).getCount() == 5, "Command reward was not run");
+    helper.assertTrue(
+        serverPlayer.totalExperience == 50,
+        "Experience reward is missing: " + serverPlayer.totalExperience);
+    helper.assertTrue(
+        serverPlayer.getInventory().items.stream()
+            .anyMatch(itemStack -> !itemStack.isEmpty() && !itemStack.is(Items.EMERALD)),
+        "Loot table reward is missing");
+    helper.assertTrue(
+        trackState(serverPlayer, track).pending().isEmpty(), "Claimed rewards are still pending");
+    helper.succeed();
+  }
+
+  public static void fullInventoryKeepsOrDropsItems(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_full_inventory",
+            "{\"type\":\"once\",\"notify_reward\":false,\"days\":[\"minecraft:diamond\"]}");
+    String fullInventory = DailyRewardsConfig.fullInventory;
+    try {
+      for (String mode :
+          List.of(DailyRewardsConfig.FULL_INVENTORY_KEEP, DailyRewardsConfig.FULL_INVENTORY_DROP)) {
+        ServerPlayer serverPlayer = createMockPlayer(helper);
+        List<ItemStack> inventory = serverPlayer.getInventory().items;
+        for (int slot = 0; slot < inventory.size(); slot++) {
+          inventory.set(slot, new ItemStack(Items.STONE, 64));
+        }
+        helper.assertTrue(
+            RewardManager.grant(serverPlayer, track, RewardManager.today(), false),
+            "Reward day was not granted");
+        DailyRewardsConfig.fullInventory = mode;
+        boolean drop = DailyRewardsConfig.FULL_INVENTORY_DROP.equals(mode);
+
+        int claimed = RewardManager.claimAll(serverPlayer, track.id(), false);
+
+        helper.assertTrue(
+            claimed == (drop ? 1 : 0), "fullInventory=" + mode + " claimed " + claimed);
+        helper.assertTrue(
+            trackState(serverPlayer, track).pending().isEmpty() == drop,
+            "fullInventory=" + mode + " has the wrong pending rewards");
+      }
+    } finally {
+      DailyRewardsConfig.fullInventory = fullInventory;
+    }
+    helper.succeed();
+  }
+
+  public static void autoClaimDeliversRewardsDirectly(GameTestHelper helper) {
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_auto_claim",
+            "{\"type\":\"once\",\"auto_claim\":true,\"notify_reward\":false,"
+                + "\"days\":[\"minecraft:bread*3\"]}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+
+    helper.assertTrue(
+        RewardManager.grant(serverPlayer, track, RewardManager.today(), false),
+        "Reward day was not granted");
+
+    helper.assertTrue(
+        findItem(serverPlayer, Items.BREAD).getCount() == 3,
+        "auto_claim did not put the reward into the inventory");
+    helper.assertTrue(
+        trackState(serverPlayer, track).pending().isEmpty(),
+        "auto_claim left the reward pending");
+    helper.succeed();
+  }
+
+  public static void managementCommandsNeedOperatorLevel(GameTestHelper helper) {
+    List<String> gameMasterCommands =
+        List.of("tracks", "preview", "show @s", "reward list @s", "test calendar");
+    List<String> adminCommands =
+        List.of(
+            "reload",
+            "preset modern",
+            "editor",
+            "set monthly 1 clear",
+            "enable monthly",
+            "disable monthly",
+            "remove monthly",
+            "access monthly list",
+            "import",
+            "export",
+            "config reset",
+            "config clear",
+            "backup list",
+            "debug join @s");
+    CommandSourceStack playerSource = createMockPlayer(helper).createCommandSourceStack();
+    CommandSourceStack gameMasterSource = playerSource.withPermission(Commands.LEVEL_GAMEMASTERS);
+    CommandSourceStack adminSource = playerSource.withPermission(Commands.LEVEL_ADMINS);
+    for (String command : gameMasterCommands) {
+      helper.assertFalse(
+          canRunCommand(helper, playerSource, command), "Players can run /" + command);
+      helper.assertTrue(
+          canRunCommand(helper, gameMasterSource, command), "Game masters cannot run /" + command);
+    }
+    for (String command : adminCommands) {
+      helper.assertFalse(
+          canRunCommand(helper, gameMasterSource, command), "Game masters can run /" + command);
+      helper.assertTrue(
+          canRunCommand(helper, adminSource, command), "Admins cannot run /" + command);
+    }
+    helper.succeed();
+  }
+
+  // Forge 47 PlayerList.placeNewPlayer calls NetworkHooks.sendMCRegistryPackets, which needs a
+  // channel, so GameTestHelper.makeMockServerPlayerInLevel fails there.
+  static ServerPlayer createMockPlayer(GameTestHelper helper) {
+    ServerPlayer serverPlayer =
+        new ServerPlayer(
+            helper.getLevel().getServer(),
+            helper.getLevel(),
+            new GameProfile(UUID.randomUUID(), "test-mock-player"));
+    new ServerGamePacketListenerImpl(
+        helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), serverPlayer);
+    return serverPlayer;
+  }
+
+  static void runCommand(
+      GameTestHelper helper, CommandSourceStack source, String command) {
+    try {
+      int result =
+          helper
+              .getLevel()
+              .getServer()
+              .getCommands()
+              .getDispatcher()
+              .execute(Constants.MOD_COMMAND + " " + command, source);
+      helper.assertTrue(result > 0, "Command failed: " + command);
+    } catch (CommandSyntaxException exception) {
+      helper.fail("Command " + command + " was rejected: " + exception.getMessage());
+    }
+  }
+
+  private static boolean canRunCommand(
+      GameTestHelper helper, CommandSourceStack source, String command) {
+    ParseResults<CommandSourceStack> parseResults =
+        helper
+            .getLevel()
+            .getServer()
+            .getCommands()
+            .getDispatcher()
+            .parse(Constants.MOD_COMMAND + " " + command, source);
+    return !parseResults.getReader().canRead() && parseResults.getExceptions().isEmpty();
+  }
+
+  static TrackDefinition parseTrack(GameTestHelper helper, String id, String json) {
+    List<String> problems = new ArrayList<>();
+    TrackDefinition track =
+        TrackDefinition.parse(id, JsonParser.parseString(json).getAsJsonObject(), problems);
+    helper.assertTrue(problems.isEmpty(), "Test track " + id + " has problems: " + problems);
+    return track;
+  }
+
+  static TrackDefinition loadPresetTrack(String id, String preset, String file) {
+    String resource = "/presets/" + Constants.MOD_ID + "/" + preset + "/" + file + ".json";
+    try (InputStream inputStream = RewardGameTests.class.getResourceAsStream(resource)) {
+      if (inputStream == null) {
+        throw new GameTestAssertException("Missing preset " + resource);
+      }
+      try (Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
+        List<String> problems = new ArrayList<>();
+        TrackDefinition track =
+            TrackDefinition.parse(id, JsonParser.parseReader(reader).getAsJsonObject(), problems);
+        if (!problems.isEmpty()) {
+          throw new GameTestAssertException("Preset " + resource + " has problems: " + problems);
+        }
+        return track;
+      }
+    } catch (IOException exception) {
+      throw new GameTestAssertException("Unable to read preset " + resource + ": " + exception);
+    }
+  }
+
+  static void deleteFolder(Path folder) {
+    if (folder == null) {
+      return;
+    }
+
+    try (Stream<Path> paths = Files.walk(folder)) {
+      for (Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+        Files.deleteIfExists(path);
+      }
+    } catch (IOException exception) {
+      folder.toFile().deleteOnExit();
+    }
+  }
+
+  static TrackState trackState(ServerPlayer serverPlayer, TrackDefinition track) {
+    return RewardManager.getData().profile(serverPlayer.getUUID()).trackState(track.id());
+  }
+
+  static ItemStack findItem(ServerPlayer serverPlayer, Item item) {
+    for (ItemStack itemStack : serverPlayer.getInventory().items) {
+      if (itemStack.is(item)) {
+        return itemStack;
+      }
+    }
+    return ItemStack.EMPTY;
+  }
+}

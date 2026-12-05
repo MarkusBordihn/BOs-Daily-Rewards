@@ -17,12 +17,15 @@ out
 # Gradle
 build
 run
+NeoForge/runs
+.client_test
 .gradle
 *local.properties
 
 # NodeJs
 node_modules
 npm-debug.log
+.npmrc
 
 # Files from Forge MDK
 forge*changelog.txt
@@ -36,8 +39,11 @@ put_your_*_here
 # Other
 .DS_Store
 generated
-*.bak
 *.clip
-*.log
-*.patch.txt
 *.stackdump
+*.log
+*.log.gz
+logs
+__pycache__
+*.bak
+*.patch.txt
