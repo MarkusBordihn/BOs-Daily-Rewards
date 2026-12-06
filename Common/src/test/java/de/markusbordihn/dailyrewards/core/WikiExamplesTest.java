@@ -65,6 +65,9 @@ class WikiExamplesTest {
       List.of("Example-Tracks.md", "Reward-Tracks.md", "Rewards-and-Rarities.md", "Advent-Calendar.md");
   private static final String EXAMPLES = "Example-Tracks.md";
   private static final Pattern HEADING = Pattern.compile("^#{2,3} +(.+)$", Pattern.MULTILINE);
+  private static final Pattern TABLE_ROW = Pattern.compile("^\\|(.+?)\\|(.+)\\|$", Pattern.MULTILINE);
+  private static final Pattern CODE_SPAN = Pattern.compile("`([^`]+)`");
+  private static final String OTHER_MINECRAFT_VERSION = "1.21.1";
   private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
   private static final long SEED = 42L;
 
@@ -88,18 +91,27 @@ class WikiExamplesTest {
     return wiki;
   }
 
-  private static List<WikiBlock> blocks(String page, String language) {
-    String markdown;
+  private static String markdown(String page) {
     try {
-      markdown = Files.readString(wikiDirectory().resolve(page), StandardCharsets.UTF_8);
+      return Files.readString(wikiDirectory().resolve(page), StandardCharsets.UTF_8);
     } catch (IOException exception) {
       throw new AssertionError("Unable to read wiki page " + page, exception);
     }
+  }
+
+  private static List<WikiBlock> blocks(String page, String language) {
+    String markdown = markdown(page);
     Matcher blockMatcher =
         Pattern.compile("```" + language + "\\R(.*?)```", Pattern.DOTALL).matcher(markdown);
     List<WikiBlock> result = new ArrayList<>();
     while (blockMatcher.find()) {
-      Matcher headingMatcher = HEADING.matcher(markdown.substring(0, blockMatcher.start()));
+      String textBeforeBlock = markdown.substring(0, blockMatcher.start()).stripTrailing();
+      String lineBeforeBlock = textBeforeBlock.substring(textBeforeBlock.lastIndexOf('\n') + 1);
+      if (lineBeforeBlock.contains(OTHER_MINECRAFT_VERSION)) {
+        continue;
+      }
+
+      Matcher headingMatcher = HEADING.matcher(textBeforeBlock);
       String section = "";
       while (headingMatcher.find()) {
         section = headingMatcher.group(1).trim();
@@ -230,6 +242,28 @@ class WikiExamplesTest {
   @DisplayName("Every JSON block of the wiki parses without problems")
   void everyJsonBlockParsesWithoutProblems() {
     assertTrue(allJsonBlocks().map(WikiExamplesTest::parse).count() >= 19);
+  }
+
+  @Test
+  @DisplayName("Every reward format example of the wiki table parses without problems")
+  void everyRewardFormatExampleParsesWithoutProblems() {
+    Matcher rowMatcher = TABLE_ROW.matcher(markdown("Rewards-and-Rarities.md"));
+    int examples = 0;
+    while (rowMatcher.find()) {
+      String rewardName = rowMatcher.group(1).trim();
+      if (rewardName.contains(OTHER_MINECRAFT_VERSION)) {
+        continue;
+      }
+
+      Matcher codeSpanMatcher = CODE_SPAN.matcher(rowMatcher.group(2));
+      while (codeSpanMatcher.find()) {
+        parse(
+            new WikiBlock(
+                "Rewards-and-Rarities.md", rewardName, "[" + codeSpanMatcher.group(1) + "]"));
+        examples++;
+      }
+    }
+    assertTrue(examples >= 11, "reward format examples: " + examples);
   }
 
   @Test
