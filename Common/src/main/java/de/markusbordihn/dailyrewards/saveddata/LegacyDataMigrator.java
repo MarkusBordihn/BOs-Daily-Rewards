@@ -19,10 +19,12 @@
 
 package de.markusbordihn.dailyrewards.saveddata;
 
+import com.mojang.serialization.Codec;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.core.LegacyConfigMigrator;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
+import de.markusbordihn.dailyrewards.data.rewards.StoredItem;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
@@ -32,14 +34,17 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -92,7 +97,10 @@ public class LegacyDataMigrator {
     YearMonth currentMonth = YearMonth.from(RewardManager.today());
     String currentKeyPrefix = currentMonth.getYear() + "-" + currentMonth.getMonthValue() + ":";
     try {
-      CompoundTag root = NbtIo.readCompressed(file);
+      CompoundTag root = NbtIo.readCompressed(file.toPath(), NbtAccounter.unlimitedHeap());
+      Codec<StoredItem> itemCodec =
+          ItemStorage.codec(
+              NbtUtils.getDataVersion(root, ItemStorage.MINECRAFT_1_20_1_DATA_VERSION));
       CompoundTag compoundTag =
           root.contains("data", Tag.TAG_COMPOUND) ? root.getCompound("data") : root;
       ListTag entries = compoundTag.getList(listTag, Tag.TAG_COMPOUND);
@@ -113,7 +121,7 @@ public class LegacyDataMigrator {
           continue;
         }
 
-        TrackState state = migrateEntry(entry, currentMonth.toString());
+        TrackState state = migrateEntry(entry, currentMonth.toString(), itemCodec);
         data.updateTrack(uuid, trackId, current -> state);
         migrated++;
       }
@@ -123,15 +131,16 @@ public class LegacyDataMigrator {
     return migrated;
   }
 
-  private static TrackState migrateEntry(CompoundTag entry, String periodKey) {
+  private static TrackState migrateEntry(
+      CompoundTag entry, String periodKey, Codec<StoredItem> itemCodec) {
     int rewardedDays = entry.getInt("RewardedDays");
     String lastRewardDate = normalizeDate(entry.getString("LastRewardedDay"));
     List<PendingReward> pending = new ArrayList<>();
     ListTag items = entry.getList("RewardItems", Tag.TAG_COMPOUND);
     for (int day = 0; day < items.size(); day++) {
-      RewardEntry rewardEntry = RewardItems.fromItemStack(ItemStack.of(items.getCompound(day)));
-      if (rewardEntry != null) {
-        pending.add(new PendingReward(periodKey, day, List.of(rewardEntry)));
+      Optional<RewardEntry> rewardEntry = importItem(items.getCompound(day), itemCodec);
+      if (rewardEntry.isPresent()) {
+        pending.add(new PendingReward(periodKey, day, List.of(rewardEntry.get())));
       }
     }
     return new TrackState(
@@ -143,6 +152,17 @@ public class LegacyDataMigrator {
         0,
         IntStream.range(0, rewardedDays).boxed().toList(),
         pending);
+  }
+
+  public static Optional<RewardEntry> importItem(
+      CompoundTag itemTag, Codec<StoredItem> itemCodec) {
+    return itemCodec
+        .parse(NbtOps.INSTANCE, itemTag)
+        .result()
+        .filter(storedItem -> RewardItems.getItem(storedItem.id()).isPresent())
+        .map(
+            storedItem ->
+                RewardEntry.item(storedItem.id(), storedItem.count(), storedItem.components()));
   }
 
   static String normalizeDate(String legacyDate) {

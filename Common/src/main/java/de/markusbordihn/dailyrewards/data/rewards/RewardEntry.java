@@ -32,7 +32,7 @@ public record RewardEntry(
     RewardType type,
     String id,
     int count,
-    String nbt,
+    String components,
     List<String> commands,
     String icon,
     String name,
@@ -47,7 +47,7 @@ public record RewardEntry(
 
   public RewardEntry {
     id = id == null ? "" : id;
-    nbt = nbt == null || nbt.isBlank() ? null : nbt;
+    components = components == null || components.isBlank() ? null : components;
     commands = commands == null ? List.of() : List.copyOf(commands);
     icon = icon == null || icon.isBlank() ? null : normalizeId(icon);
     name = name == null || name.isBlank() ? null : name;
@@ -58,12 +58,12 @@ public record RewardEntry(
     return item(id, count, null);
   }
 
-  public static RewardEntry item(String id, int count, String nbt) {
+  public static RewardEntry item(String id, int count, String components) {
     return new RewardEntry(
         RewardType.ITEM,
         normalizeId(id),
         Math.max(1, count),
-        nbt,
+        components,
         List.of(),
         null,
         null,
@@ -132,12 +132,26 @@ public record RewardEntry(
 
   public RewardEntry withCount(int count) {
     return new RewardEntry(
-        this.type, this.id, count, this.nbt, this.commands, this.icon, this.name, this.rarity);
+        this.type,
+        this.id,
+        count,
+        this.components,
+        this.commands,
+        this.icon,
+        this.name,
+        this.rarity);
   }
 
   public RewardEntry withRarity(RewardRarity rarity) {
     return new RewardEntry(
-        this.type, this.id, this.count, this.nbt, this.commands, this.icon, this.name, rarity);
+        this.type,
+        this.id,
+        this.count,
+        this.components,
+        this.commands,
+        this.icon,
+        this.name,
+        rarity);
   }
 
   public boolean isClaimable() {
@@ -150,7 +164,7 @@ public record RewardEntry(
   @Override
   public String toString() {
     return switch (this.type) {
-      case ITEM -> this.count + "x " + this.id + (this.nbt != null ? this.nbt : "");
+      case ITEM -> this.count + "x " + this.id + (this.components != null ? this.components : "");
       case COMMAND -> "command" + this.commands;
       case LOOT_TABLE -> "loot_table[" + this.id + "]";
       case XP -> this.count + " xp";
@@ -172,7 +186,7 @@ public record RewardEntry(
       return new EntryData(
           entry.type().id(),
           entry.type() == RewardType.ITEM
-              ? Optional.of(new StoredItem(entry.id(), entry.count(), entry.nbt()))
+              ? Optional.of(new StoredItem(entry.id(), entry.count(), entry.components()))
               : Optional.empty(),
           entry.type() == RewardType.XP ? Optional.of(entry.count()) : Optional.empty(),
           entry.type() == RewardType.LOOT_TABLE ? Optional.of(entry.id()) : Optional.empty(),
@@ -197,7 +211,7 @@ public record RewardEntry(
                                 RewardType.ITEM,
                                 normalizeId(stored.id()),
                                 Math.max(1, stored.count()),
-                                stored.snbt(),
+                                stored.components(),
                                 List.of(),
                                 iconValue,
                                 nameValue,

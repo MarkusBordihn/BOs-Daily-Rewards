@@ -369,8 +369,9 @@ public class TrackEditorScreen extends Screen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    this.renderBackground(guiGraphics);
+  public void renderBackground(
+      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
     this.renderPanel(guiGraphics);
     this.renderHeader(guiGraphics);
     this.renderTrackList(guiGraphics, mouseX, mouseY);
@@ -378,6 +379,10 @@ public class TrackEditorScreen extends Screen {
     this.renderEntries(guiGraphics, mouseX, mouseY);
     this.renderInfoLine(guiGraphics);
     this.renderInventory(guiGraphics, mouseX, mouseY);
+  }
+
+  @Override
+  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     super.render(guiGraphics, mouseX, mouseY, partialTick);
     this.renderTooltips(guiGraphics, mouseX, mouseY);
   }
@@ -750,14 +755,15 @@ public class TrackEditorScreen extends Screen {
   }
 
   @Override
-  public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+  public boolean mouseScrolled(
+      double mouseX, double mouseY, double scrollX, double scrollY) {
     if (this.isOverTrackList(mouseX, mouseY)) {
       int maxScroll = Math.max(0, this.data.tracks().size() - VISIBLE_TRACK_ROWS);
       this.trackScroll =
-          Math.max(0, Math.min(maxScroll, this.trackScroll - (int) Math.signum(delta)));
+          Math.max(0, Math.min(maxScroll, this.trackScroll - (int) Math.signum(scrollY)));
       return true;
     }
-    return super.mouseScrolled(mouseX, mouseY, delta);
+    return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
   }
 
   private boolean isOverTrackList(double mouseX, double mouseY) {

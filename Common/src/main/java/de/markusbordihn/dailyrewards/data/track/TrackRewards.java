@@ -247,18 +247,25 @@ public record TrackRewards(
         Map<Integer, RewardDay> milestones = new LinkedHashMap<>();
         for (Pair<T, T> entry : ops.getMapValues(input).result().orElseThrow().toList()) {
           String key = ops.getStringValue(entry.getFirst()).result().orElse("");
+          int day;
           try {
-            int day = Integer.parseInt(key.trim());
-            RewardDay rewards =
-                entry.getSecond() == null
-                    ? RewardDay.EMPTY
-                    : format
-                        .day()
-                        .parse(ops, entry.getSecond())
-                        .getOrThrow(false, error -> {});
-            milestones.put(day, rewards);
-          } catch (RuntimeException exception) {
+            day = Integer.parseInt(key.trim());
+          } catch (NumberFormatException exception) {
             problems.accept("Invalid milestone \"" + key + "\": " + exception.getMessage());
+            continue;
+          }
+          if (entry.getSecond() == null) {
+            milestones.put(day, RewardDay.EMPTY);
+            continue;
+          }
+          Optional<RewardDay> rewards =
+              format
+                  .day()
+                  .parse(ops, entry.getSecond())
+                  .resultOrPartial(
+                      error -> problems.accept("Invalid milestone \"" + key + "\": " + error));
+          if (rewards.isPresent()) {
+            milestones.put(day, rewards.get());
           }
         }
         return DataResult.success(Pair.of(milestones, input));

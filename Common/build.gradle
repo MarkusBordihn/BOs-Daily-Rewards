@@ -17,7 +17,7 @@ minecraft {
 }
 
 dependencies {
-  compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.5'
+  compileOnly group: 'org.spongepowered', name: 'mixin', version: '0.8.7'
 
   // Unit tests for the Minecraft independent reward logic (core package)
   testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'

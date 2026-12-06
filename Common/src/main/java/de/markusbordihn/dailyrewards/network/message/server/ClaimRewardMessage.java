@@ -22,7 +22,9 @@ package de.markusbordihn.dailyrewards.network.message.server;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -30,14 +32,19 @@ import net.minecraft.server.level.ServerPlayer;
 public record ClaimRewardMessage(String trackId, int day, boolean claimAll)
     implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID = new ResourceLocation(Constants.MOD_ID, "claim");
+  public static final ResourceLocation MESSAGE_ID =
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "claim");
+  public static final CustomPacketPayload.Type<ClaimRewardMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, ClaimRewardMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), ClaimRewardMessage::create);
 
-  public static ClaimRewardMessage create(FriendlyByteBuf buffer) {
+  public static ClaimRewardMessage create(RegistryFriendlyByteBuf buffer) {
     return new ClaimRewardMessage(buffer.readUtf(), buffer.readVarInt(), buffer.readBoolean());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeUtf(this.trackId == null ? "" : this.trackId);
     buffer.writeVarInt(this.day);
     buffer.writeBoolean(this.claimAll);
@@ -46,6 +53,11 @@ public record ClaimRewardMessage(String trackId, int day, boolean claimAll)
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<ClaimRewardMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

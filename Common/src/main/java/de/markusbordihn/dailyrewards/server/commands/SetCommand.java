@@ -103,12 +103,12 @@ public class SetCommand extends Command {
     MutableComponent rewardName = Component.literal("-");
     if (fromHand) {
       ItemStack itemStack = source.getPlayerOrException().getMainHandItem();
-      RewardEntry rewardEntry = RewardItems.fromItemStack(itemStack);
+      RewardEntry rewardEntry = RewardItems.fromItemStack(itemStack, source.registryAccess());
       if (rewardEntry == null) {
         return sendFailureMessage(source, "Hold the reward item in your main hand.");
       }
       rewardDay = RewardDay.of(rewardEntry);
-      rewardName = RewardItems.getDisplayName(rewardEntry);
+      rewardName = RewardItems.getDisplayName(rewardEntry, source.registryAccess());
     }
 
     RewardDay newRewardDay = rewardDay;

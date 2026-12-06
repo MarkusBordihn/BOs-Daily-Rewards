@@ -6,29 +6,25 @@
   "online_minutes": 0,
   "days": [
     {
-      "item": "minecraft:wooden_pickaxe",
-      "name": "Starter Pickaxe",
-      "nbt": "{Enchantments:[{id:\"minecraft:efficiency\",lvl:1s}]}"
+      "item": "minecraft:wooden_pickaxe[minecraft:enchantments={levels:{\"minecraft:efficiency\":1}}]",
+      "name": "Starter Pickaxe"
     },
     "minecraft:bread*16",
     "minecraft:iron_ingot*8",
     {
-      "item": "minecraft:red_bed",
-      "name": "Cozy Bed",
-      "nbt": "{display:{Lore:['{\"text\":\"Sleep tight!\",\"color\":\"gray\",\"italic\":false}']}}"
+      "item": "minecraft:red_bed[minecraft:lore=['{\"text\":\"Sleep tight!\",\"color\":\"gray\",\"italic\":false}']]",
+      "name": "Cozy Bed"
     },
     {
-      "item": "minecraft:iron_sword",
+      "item": "minecraft:iron_sword[minecraft:enchantments={levels:{\"minecraft:sharpness\":2}}]",
       "name": "Protective Blade",
-      "rarity": "uncommon",
-      "nbt": "{Enchantments:[{id:\"minecraft:sharpness\",lvl:2s}]}"
+      "rarity": "uncommon"
     },
     {"item": "minecraft:diamond", "count": 2, "name": "First Diamonds", "rarity": "uncommon"},
     {
-      "item": "minecraft:enchanted_book",
+      "item": "minecraft:enchanted_book[minecraft:stored_enchantments={levels:{\"minecraft:fortune\":2}},minecraft:lore=['{\"text\":\"Welcome to the server!\",\"color\":\"gold\",\"italic\":false}']]",
       "name": "Completion Reward",
-      "rarity": "rare",
-      "nbt": "{StoredEnchantments:[{id:\"minecraft:fortune\",lvl:2s}],display:{Lore:['{\"text\":\"Welcome to the server!\",\"color\":\"gold\",\"italic\":false}']}}"
+      "rarity": "rare"
     }
   ]
 }

@@ -13,10 +13,9 @@
     "minecraft:lantern*4",
     [
       {
-        "item": "minecraft:leather_boots",
+        "item": "minecraft:leather_boots[minecraft:dyed_color={rgb:11546150},minecraft:enchantments={levels:{\"minecraft:feather_falling\":2}}]",
         "name": "St. Nicholas Boots",
-        "rarity": "rare",
-        "nbt": "{display:{color:11546150},Enchantments:[{id:\"minecraft:feather_falling\",lvl:2s}]}"
+        "rarity": "rare"
       },
       "minecraft:cookie*12",
       "minecraft:gold_ingot*4"

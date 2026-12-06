@@ -25,6 +25,7 @@ import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.trackState;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.writeSavedData;
 
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.Constants;
@@ -37,6 +38,7 @@ import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
+import de.markusbordihn.dailyrewards.saveddata.ItemStorage;
 import de.markusbordihn.dailyrewards.saveddata.RewardSavedData;
 import de.markusbordihn.dailyrewards.saveddata.TrackSavedData;
 import java.io.IOException;
@@ -52,8 +54,12 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -257,20 +263,8 @@ public class RewardFlowGameTests {
 
   public static void worldDataSurvivesSaveAndLoad(GameTestHelper helper) {
     MinecraftServer server = helper.getLevel().getServer();
-    TrackDefinition track =
-        parseTrack(
-            helper,
-            "gametest_saved",
-            "{\"type\":\"streak\",\"title\":\"Saved\",\"online_minutes\":5,\"days\":["
-                + "{\"item\":\"diamond_sword\",\"nbt\":\"{Damage:7}\",\"name\":\"Old Sword\","
-                + "\"rarity\":\"epic\"},"
-                + "[\"bread*3\",{\"xp\":20},{\"command\":\"say hi\",\"icon\":\"emerald\"}],"
-                + "\"skip_day\"],\"milestones\":{\"2\":[\"diamond*2\"]}}");
-    LocalDate firstDay = LocalDate.of(2030, 5, 1);
-    List<RewardDay> plan = TrackLogic.plan(track, firstDay, 0L);
-    TrackState firstState = TrackLogic.grant(track, TrackState.EMPTY, firstDay, plan).state();
-    TrackState progress = TrackLogic.grant(track, firstState, firstDay.plusDays(1), plan).state();
-    helper.assertTrue(progress.pending().size() == 3, "Test progress is incomplete: " + progress);
+    TrackDefinition track = parseSavedTrack(helper);
+    TrackState progress = grantTwoDays(helper, track);
     UUID uuid = UUID.randomUUID();
     RewardSavedData rewardData = new RewardSavedData();
     rewardData.update(
@@ -289,20 +283,16 @@ public class RewardFlowGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data");
-      DimensionDataStorage storage =
-          new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper());
-      storage.set(RewardSavedData.FILE_ID, rewardData);
-      storage.set(TrackSavedData.FILE_ID, trackData);
-      storage.save();
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
+      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData, server.registryAccess());
 
       DimensionDataStorage reloaded =
-          new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper());
+          new DimensionDataStorage(
+              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
-          reloaded.computeIfAbsent(
-              RewardSavedData::load, RewardSavedData::new, RewardSavedData.FILE_ID);
+          reloaded.computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID);
       TrackSavedData loadedTracks =
-          reloaded.computeIfAbsent(
-              TrackSavedData::load, TrackSavedData::new, TrackSavedData.FILE_ID);
+          reloaded.computeIfAbsent(TrackSavedData.factory(), TrackSavedData.FILE_ID);
 
       helper.assertTrue(loadedRewards != rewardData, "Player data was not read from disk");
       helper.assertTrue(
@@ -320,6 +310,94 @@ public class RewardFlowGameTests {
     helper.succeed();
   }
 
+  public static void worldDataOfMinecraft1201IsUpgraded(GameTestHelper helper) {
+    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+    TrackDefinition track = parseSavedTrack(helper);
+    TrackState progress = grantTwoDays(helper, track);
+    UUID uuid = UUID.randomUUID();
+    RewardSavedData rewardData = new RewardSavedData();
+    rewardData.update(
+        uuid, profile -> profile.withName("Kaworru").withTrack(track.id(), progress));
+    TrackSavedData trackData = new TrackSavedData();
+    trackData.put(track.id(), new StoredTrack(track, "template-hash"));
+
+    CompoundTag legacyRewards =
+        toMinecraft1201Layout(rewardData.save(new CompoundTag(), registries));
+    CompoundTag legacyTracks = toMinecraft1201Layout(trackData.save(new CompoundTag(), registries));
+    helper.assertTrue(
+        legacyRewards.toString().contains("tag:{Damage:7}")
+            && legacyTracks.toString().contains("tag:{Damage:7}"),
+        "The test data does not use the 1.20.1 item layout: " + legacyRewards);
+
+    RewardSavedData loadedRewards = RewardSavedData.load(legacyRewards, registries);
+    TrackSavedData loadedTracks = TrackSavedData.load(legacyTracks, registries);
+    helper.assertTrue(
+        loadedRewards.profiles().equals(rewardData.profiles()),
+        "1.20.1 player data changed: " + loadedRewards.profiles().get(uuid));
+    helper.assertTrue(
+        loadedTracks.tracks().equals(trackData.tracks()),
+        "1.20.1 track copy changed: " + loadedTracks.tracks().get(track.id()));
+    helper.assertTrue(
+        loadedRewards.isDirty() && loadedTracks.isDirty(),
+        "Upgraded 1.20.1 data is not saved in the new layout");
+    helper.succeed();
+  }
+
+  private static CompoundTag toMinecraft1201Layout(CompoundTag savedDataTag) {
+    CompoundTag legacyTag = (CompoundTag) toMinecraft1201ItemLayout(savedDataTag.copy());
+    legacyTag.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, ItemStorage.MINECRAFT_1_20_1_DATA_VERSION);
+    return legacyTag;
+  }
+
+  private static Tag toMinecraft1201ItemLayout(Tag tag) {
+    if (tag instanceof ListTag listTag) {
+      for (int index = 0; index < listTag.size(); index++) {
+        listTag.set(index, toMinecraft1201ItemLayout(listTag.get(index)));
+      }
+      return listTag;
+    }
+    if (!(tag instanceof CompoundTag compoundTag)) {
+      return tag;
+    }
+
+    if (compoundTag.contains("id", Tag.TAG_STRING) && compoundTag.contains("count", Tag.TAG_INT)) {
+      CompoundTag legacyItem = new CompoundTag();
+      legacyItem.putString("id", compoundTag.getString("id"));
+      legacyItem.putInt("Count", compoundTag.getInt("count"));
+      CompoundTag components = compoundTag.getCompound("components");
+      if (components.contains("minecraft:damage", Tag.TAG_INT)) {
+        CompoundTag itemTag = new CompoundTag();
+        itemTag.putInt("Damage", components.getInt("minecraft:damage"));
+        legacyItem.put("tag", itemTag);
+      }
+      return legacyItem;
+    }
+    for (String key : new ArrayList<>(compoundTag.getAllKeys())) {
+      compoundTag.put(key, toMinecraft1201ItemLayout(compoundTag.get(key)));
+    }
+    return compoundTag;
+  }
+
+  private static TrackDefinition parseSavedTrack(GameTestHelper helper) {
+    return parseTrack(
+        helper,
+        "gametest_saved",
+        "{\"type\":\"streak\",\"title\":\"Saved\",\"online_minutes\":5,\"days\":["
+            + "{\"item\":\"diamond_sword[minecraft:damage=7]\",\"name\":\"Old Sword\","
+            + "\"rarity\":\"epic\"},"
+            + "[\"bread*3\",{\"xp\":20},{\"command\":\"say hi\",\"icon\":\"emerald\"}],"
+            + "\"skip_day\"],\"milestones\":{\"2\":[\"diamond*2\"]}}");
+  }
+
+  private static TrackState grantTwoDays(GameTestHelper helper, TrackDefinition track) {
+    LocalDate firstDay = LocalDate.of(2030, 5, 1);
+    List<RewardDay> plan = TrackLogic.plan(track, firstDay, 0L);
+    TrackState firstState = TrackLogic.grant(track, TrackState.EMPTY, firstDay, plan).state();
+    TrackState progress = TrackLogic.grant(track, firstState, firstDay.plusDays(1), plan).state();
+    helper.assertTrue(progress.pending().size() == 3, "Test progress is incomplete: " + progress);
+    return progress;
+  }
+
   public static void exportImportRoundTripKeepsTrack(GameTestHelper helper) {
     MinecraftServer server = helper.getLevel().getServer();
     TrackDefinition original =
@@ -327,7 +405,7 @@ public class RewardFlowGameTests {
             helper,
             "gametest_round_trip",
             "{\"type\":\"streak\",\"order\":999,\"title\":\"Round Trip\",\"online_minutes\":5,"
-                + "\"days\":[\"bread*3\",{\"item\":\"diamond_sword\",\"nbt\":\"{Damage:7}\","
+                + "\"days\":[\"bread*3\",{\"item\":\"diamond_sword[minecraft:damage=7]\","
                 + "\"rarity\":\"epic\"},{\"xp\":20}]}");
     Path file = DailyRewardsConfig.getTracksDirectory().resolve(original.id() + ".json");
     CommandSourceStack adminSource = server.createCommandSourceStack();

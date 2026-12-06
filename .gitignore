@@ -18,7 +18,6 @@ out
 build
 run
 NeoForge/runs
-.client_test
 .gradle
 *local.properties
 
@@ -31,7 +30,13 @@ npm-debug.log
 forge*changelog.txt
 
 # VSCode
-.vscode/launch.json
+.vscode
+
+# Ghost Reference Index (local knowledge base sync)
+.ghost-reference-index
+
+# Client Runtime Interface Toolkit
+.client_test
 
 # Template placeholder files
 put_your_*_here

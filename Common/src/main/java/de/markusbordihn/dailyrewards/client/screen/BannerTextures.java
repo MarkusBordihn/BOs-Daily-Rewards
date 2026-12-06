@@ -28,7 +28,7 @@ import net.minecraft.resources.ResourceLocation;
 public class BannerTextures {
 
   public static final ResourceLocation FALLBACK =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/banner/fallback.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner/fallback.png");
   private static final String FOLDER = "textures/gui/banner/";
   private static final int ASPECT_WIDTH = 256;
   private static final int ASPECT_HEIGHT = 96;

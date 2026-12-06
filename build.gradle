@@ -21,18 +21,28 @@ buildscript {
   }
 }
 
+plugins {
+  id 'idea'
+  id "org.jetbrains.gradle.plugin.idea-ext" version "1.1.8"
+}
+
+def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
+if (ghostRefScript.exists()) {
+  apply from: ghostRefScript
+}
+
 long buildStartTime = System.currentTimeMillis()
 
 tasks.register('runAllGameTests') {
   group = 'verification'
-  description = 'Runs both Fabric and Forge game tests.'
-  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer'
+  description = 'Runs the Fabric, Forge and NeoForge game tests.'
+  dependsOn ':Fabric:runGameTest', ':Forge:runGameTestServer', ':NeoForge:runGameTestServer'
 }
 
 tasks.register('fullCheck') {
   group = 'verification'
-  description = 'Runs unit tests and the Fabric and Forge game and client tests.'
-  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', 'runAllGameTests'
+  description = 'Runs unit tests and the Fabric, Forge and NeoForge game and client tests.'
+  dependsOn ':Common:check', ':Fabric:check', ':Forge:check', ':NeoForge:check', 'runAllGameTests'
   if (clientRuntimeTestPluginAvailable) {
     dependsOn 'allClientTests'
   }
@@ -41,8 +51,9 @@ tasks.register('fullCheck') {
     if (!clientRuntimeTestPluginAvailable) {
       throw new GradleException('Client test plugin not found in Maven Local, client tests did not run.')
     }
-    // Forge 47 exits with code 0 even when mod loading crashes, only the log proves the run.
-    ['Fabric/build/gametest/logs/latest.log', 'Forge/run/gametestserver/logs/latest.log'].each { logPath ->
+    // Forge exits with code 0 even when mod loading crashes, only the log proves the run.
+    ['Fabric/build/gametest/logs/latest.log', 'Forge/run/gametestserver/logs/latest.log',
+     'NeoForge/runs/gameTestServer/logs/latest.log'].each { logPath ->
       File logFile = file(logPath)
       if (!logFile.isFile() || logFile.lastModified() < buildStartTime
           || !logFile.getText('UTF-8').contains('required tests passed')) {
@@ -54,7 +65,7 @@ tasks.register('fullCheck') {
       throw new GradleException('Client tests did not write .client_test/index.md')
     }
     List<String> clientTestRows = clientTestIndex.readLines().findAll { line -> line.contains('-clientTest](') }
-    ['fabric', 'forge'].each { loader ->
+    ['fabric', 'forge', 'neoforge'].each { loader ->
       String row = clientTestRows.find { line -> line.contains("[${loader}-clientTest]") }
       if (row == null || !row.contains('| passed |')) {
         throw new GradleException("${loader} client tests did not pass, see .client_test/index.md")
@@ -65,13 +76,13 @@ tasks.register('fullCheck') {
 
 tasks.register('publishModrinth') {
   group = 'publishing'
-  description = 'Publishes Fabric and Forge (also marked for NeoForge) to Modrinth.'
-  dependsOn ':Fabric:modrinth', ':Forge:modrinth'
+  description = 'Publishes Fabric, Forge and NeoForge to Modrinth.'
+  dependsOn ':Fabric:modrinth', ':Forge:modrinth', ':NeoForge:modrinth'
 }
 
 tasks.register('publishDelay') {
   description = 'Pauses between the Modrinth and CurseForge uploads so their logs do not interleave.'
-  mustRunAfter ':Fabric:modrinth', ':Forge:modrinth'
+  mustRunAfter ':Fabric:modrinth', ':Forge:modrinth', ':NeoForge:modrinth'
   doLast {
     sleep(5000)
   }
@@ -79,8 +90,8 @@ tasks.register('publishDelay') {
 
 tasks.register('publishCurseForge') {
   group = 'publishing'
-  description = 'Publishes Fabric and Forge (also marked for NeoForge) to CurseForge.'
-  dependsOn ':Fabric:curseforge', ':Forge:curseforge'
+  description = 'Publishes Fabric, Forge and NeoForge to CurseForge.'
+  dependsOn ':Fabric:curseforge', ':Forge:curseforge', ':NeoForge:curseforge'
 }
 
 tasks.register('publishMods') {
@@ -105,7 +116,7 @@ subprojects {
 
   apply plugin: 'java'
 
-  java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+  java.toolchain.languageVersion = JavaLanguageVersion.of(21)
   java.withSourcesJar()
   java.withJavadocJar()
 
@@ -117,6 +128,13 @@ subprojects {
       content {
         includeGroup "curse.maven"
       }
+    }
+  }
+
+  dependencies {
+    configurations.configureEach {
+      resolutionStrategy.force 'org.ow2.asm:asm-analysis:9.7'
+      resolutionStrategy.force 'org.ow2.asm:asm-util:9.7'
     }
   }
 

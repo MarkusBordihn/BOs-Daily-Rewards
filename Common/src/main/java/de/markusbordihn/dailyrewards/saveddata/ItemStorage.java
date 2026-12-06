@@ -19,17 +19,23 @@
 
 package de.markusbordihn.dailyrewards.saveddata;
 
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.Dynamic;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.StoredItem;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import net.minecraft.SharedConstants;
+import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import org.apache.logging.log4j.LogManager;
@@ -40,12 +46,18 @@ public class ItemStorage {
   public static final int SCHEMA_VERSION = 1;
   public static final String SCHEMA_VERSION_TAG = "SchemaVersion";
   public static final String ITEM_DATA_VERSION_TAG = "ItemDataVersion";
+  public static final int MINECRAFT_1_20_1_DATA_VERSION = 3465;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final String ID_TAG = "id";
-  private static final String COUNT_TAG = "Count";
-  private static final String TAG_TAG = "tag";
-  private static final String INVALID_TAG_TAG = "InvalidTag";
+  private static final String COUNT_TAG = "count";
+  private static final String COMPONENTS_TAG = "components";
+  private static final String INVALID_COMPONENTS_TAG = "InvalidComponents";
+  private static final String LEGACY_COUNT_TAG = "Count";
+  private static final String LEGACY_TAG_TAG = "tag";
+  private static final String LEGACY_INVALID_TAG_TAG = "InvalidTag";
+  private static final String REMOVED_COMPONENT_PREFIX =
+      String.valueOf(ItemParser.SYNTAX_REMOVED_COMPONENT);
 
   private ItemStorage() {}
 
@@ -81,35 +93,113 @@ public class ItemStorage {
     return codec(currentDataVersion());
   }
 
+  public static Optional<String> convertLegacyNbt(String id, String legacyNbt) {
+    CompoundTag legacyItemTag = new CompoundTag();
+    legacyItemTag.putString(ID_TAG, id);
+    legacyItemTag.putByte(LEGACY_COUNT_TAG, (byte) 1);
+    try {
+      legacyItemTag.put(LEGACY_TAG_TAG, TagParser.parseTag(legacyNbt));
+    } catch (CommandSyntaxException exception) {
+      return Optional.empty();
+    }
+    CompoundTag itemTag = upgrade(legacyItemTag, MINECRAFT_1_20_1_DATA_VERSION);
+    return itemTag.contains(COMPONENTS_TAG, Tag.TAG_COMPOUND)
+        ? Optional.ofNullable(componentsToText(itemTag.getCompound(COMPONENTS_TAG)))
+        : Optional.empty();
+  }
+
+  public static String componentsToText(CompoundTag componentsTag) {
+    List<String> keys = new ArrayList<>(componentsTag.getAllKeys());
+    if (keys.isEmpty()) {
+      return null;
+    }
+
+    keys.sort(String::compareTo);
+    List<String> components = new ArrayList<>();
+    for (String key : keys) {
+      components.add(
+          key.startsWith(REMOVED_COMPONENT_PREFIX) ? key : key + "=" + componentsTag.get(key));
+    }
+    return ItemParser.SYNTAX_START_COMPONENTS
+        + String.join(String.valueOf(ItemParser.SYNTAX_COMPONENT_SEPARATOR), components)
+        + ItemParser.SYNTAX_END_COMPONENTS;
+  }
+
+  public static CompoundTag textToComponents(String components) throws CommandSyntaxException {
+    StringReader reader = new StringReader(components);
+    CompoundTag componentsTag = new CompoundTag();
+    reader.expect(ItemParser.SYNTAX_START_COMPONENTS);
+    reader.skipWhitespace();
+    while (reader.canRead() && reader.peek() != ItemParser.SYNTAX_END_COMPONENTS) {
+      if (reader.peek() == ItemParser.SYNTAX_REMOVED_COMPONENT) {
+        reader.skip();
+        componentsTag.put(
+            REMOVED_COMPONENT_PREFIX + ResourceLocation.read(reader), new CompoundTag());
+      } else {
+        String key = ResourceLocation.read(reader).toString();
+        reader.skipWhitespace();
+        reader.expect(ItemParser.SYNTAX_COMPONENT_ASSIGNMENT);
+        reader.skipWhitespace();
+        componentsTag.put(key, new TagParser(reader).readValue());
+      }
+      reader.skipWhitespace();
+      if (!reader.canRead() || reader.peek() != ItemParser.SYNTAX_COMPONENT_SEPARATOR) {
+        break;
+      }
+
+      reader.skip();
+      reader.skipWhitespace();
+    }
+    reader.expect(ItemParser.SYNTAX_END_COMPONENTS);
+    if (reader.canRead()) {
+      throw TagParser.ERROR_TRAILING_DATA.createWithContext(reader);
+    }
+    return componentsTag;
+  }
+
   private static DataResult<StoredItem> decode(CompoundTag compoundTag, int storedDataVersion) {
     CompoundTag itemTag = upgrade(compoundTag, storedDataVersion);
+    if (isLegacyLayout(itemTag)) {
+      itemTag = upgrade(itemTag, MINECRAFT_1_20_1_DATA_VERSION);
+    }
     String id = itemTag.getString(ID_TAG);
     if (id.isEmpty()) {
       return DataResult.error(() -> "Stored reward item without id: " + compoundTag);
     }
 
-    int count = itemTag.contains(COUNT_TAG, Tag.TAG_ANY_NUMERIC) ? itemTag.getInt(COUNT_TAG) : 1;
-    String snbt = null;
-    if (itemTag.contains(TAG_TAG, Tag.TAG_COMPOUND)) {
-      snbt = itemTag.getCompound(TAG_TAG).toString();
-    } else if (itemTag.contains(INVALID_TAG_TAG, Tag.TAG_STRING)) {
-      snbt = itemTag.getString(INVALID_TAG_TAG);
+    if (itemTag.contains(LEGACY_INVALID_TAG_TAG, Tag.TAG_STRING)) {
+      log.warn(
+          "Stored reward item {} has invalid NBT {}, the item is kept without it.",
+          id,
+          itemTag.getString(LEGACY_INVALID_TAG_TAG));
     }
-    return DataResult.success(new StoredItem(id, Math.max(1, count), snbt));
+    int count = itemTag.contains(COUNT_TAG, Tag.TAG_ANY_NUMERIC) ? itemTag.getInt(COUNT_TAG) : 1;
+    String components = null;
+    if (itemTag.contains(COMPONENTS_TAG, Tag.TAG_COMPOUND)) {
+      components = componentsToText(itemTag.getCompound(COMPONENTS_TAG));
+    } else if (itemTag.contains(INVALID_COMPONENTS_TAG, Tag.TAG_STRING)) {
+      components = itemTag.getString(INVALID_COMPONENTS_TAG);
+    }
+    return DataResult.success(new StoredItem(id, Math.max(1, count), components));
   }
 
   private static CompoundTag encode(StoredItem item) {
     CompoundTag compoundTag = new CompoundTag();
     compoundTag.putString(ID_TAG, item.id());
     compoundTag.putInt(COUNT_TAG, item.count());
-    if (item.snbt() != null) {
+    if (item.components() != null) {
       try {
-        compoundTag.put(TAG_TAG, TagParser.parseTag(item.snbt()));
+        compoundTag.put(COMPONENTS_TAG, textToComponents(item.components()));
       } catch (CommandSyntaxException exception) {
-        compoundTag.putString(INVALID_TAG_TAG, item.snbt());
+        compoundTag.putString(INVALID_COMPONENTS_TAG, item.components());
       }
     }
     return compoundTag;
+  }
+
+  private static boolean isLegacyLayout(CompoundTag itemTag) {
+    return !itemTag.contains(COUNT_TAG)
+        && (itemTag.contains(LEGACY_COUNT_TAG) || itemTag.contains(LEGACY_TAG_TAG));
   }
 
   private static CompoundTag upgrade(CompoundTag compoundTag, int storedDataVersion) {

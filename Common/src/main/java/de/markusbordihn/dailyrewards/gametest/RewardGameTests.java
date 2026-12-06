@@ -22,17 +22,23 @@ package de.markusbordihn.dailyrewards.gametest;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.ParseResults;
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.serialization.Codec;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
+import de.markusbordihn.dailyrewards.core.FillSettings;
 import de.markusbordihn.dailyrewards.core.LegacyConfigMigrator;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
+import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
+import de.markusbordihn.dailyrewards.data.rewards.RewardType;
 import de.markusbordihn.dailyrewards.data.rewards.StoredItem;
 import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
+import de.markusbordihn.dailyrewards.data.track.TrackRewards;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.rewards.PlayerSessions;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
@@ -46,6 +52,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,27 +60,42 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import net.minecraft.core.component.DataComponentPatch;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.players.ServerOpList;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.saveddata.SavedData;
+import org.apache.logging.log4j.LogManager;
 
 public class RewardGameTests {
 
@@ -81,13 +103,14 @@ public class RewardGameTests {
 
   private RewardGameTests() {}
 
-  public static void claimedItemKeepsNbtAndOnceTrackCompletes(GameTestHelper helper) {
+  public static void claimedItemKeepsComponentsAndOnceTrackCompletes(GameTestHelper helper) {
     TrackDefinition track =
         parseTrack(
             helper,
             "gametest_once",
             "{\"type\":\"once\",\"notify_reward\":false,\"days\":[{\"item\":"
-                + "\"minecraft:diamond_sword\",\"nbt\":\"{Damage:7,DailyRewardsGift:1b}\"}]}");
+                + "\"minecraft:diamond_sword[minecraft:damage=7,"
+                + "minecraft:custom_data={DailyRewardsGift:1b}]\"}]}");
     ServerPlayer serverPlayer = createMockPlayer(helper);
     LocalDate today = RewardManager.today();
 
@@ -101,8 +124,11 @@ public class RewardGameTests {
     helper.assertFalse(sword.isEmpty(), "Claimed sword is missing in the inventory");
     helper.assertTrue(sword.getDamageValue() == 7, "Damage of the claimed sword was lost");
     helper.assertTrue(
-        sword.getTag() != null && sword.getTag().getBoolean("DailyRewardsGift"),
-        "Custom NBT of the claimed sword was lost");
+        sword
+            .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
+            .copyTag()
+            .getBoolean("DailyRewardsGift"),
+        "Custom data of the claimed sword was lost");
 
     TrackState state = trackState(serverPlayer, track);
     helper.assertTrue(TrackLogic.isComplete(track, state, today), "Once track is not complete");
@@ -113,9 +139,7 @@ public class RewardGameTests {
   }
 
   public static void storedItemsAreUpgradedByDataFixer(GameTestHelper helper) {
-    CompoundTag swordTag = new CompoundTag();
-    swordTag.putInt("Damage", 3);
-    StoredItem storedItem = new StoredItem("minecraft:diamond_sword", 1, swordTag.toString());
+    StoredItem storedItem = new StoredItem("minecraft:diamond_sword", 1, "[minecraft:damage=3]");
     Tag encoded =
         ItemStorage.currentCodec().encodeStart(NbtOps.INSTANCE, storedItem).result().orElse(null);
     helper.assertTrue(encoded != null, "Stored item could not be encoded");
@@ -135,6 +159,176 @@ public class RewardGameTests {
         upgraded != null && upgraded.id().equals("minecraft:dirt_path") && upgraded.count() == 3,
         "Data fixer did not upgrade grass_path: " + upgraded);
     helper.succeed();
+  }
+
+  public static void legacyItemNbtIsConvertedAndReported(GameTestHelper helper) {
+    List<String> problems = new ArrayList<>();
+    TrackDefinition track =
+        TrackDefinition.parse(
+            "gametest_legacy_nbt",
+            JsonParser.parseString(
+                    "{\"type\":\"once\",\"days\":["
+                        + "{\"item\":\"minecraft:diamond_sword\",\"nbt\":\"{Damage:7}\"},"
+                        + "\"minecraft:diamond_sword{Damage:5}\","
+                        + "{\"item\":\"minecraft:stick\",\"nbt\":\"{broken\"}]}")
+                .getAsJsonObject(),
+            problems);
+    List<RewardEntry> entries =
+        track.rewards().days().stream().flatMap(day -> day.entries().stream()).toList();
+    helper.assertTrue(
+        entries.size() == 3
+            && "[minecraft:damage=7]".equals(entries.get(0).components())
+            && "[minecraft:damage=5]".equals(entries.get(1).components())
+            && entries.get(2).id().equals("minecraft:stick")
+            && entries.get(2).components() == null,
+        "Items with 1.20.1 NBT were not kept: " + entries);
+    String convertedSword = "converted to \"minecraft:diamond_sword[minecraft:damage=";
+    helper.assertTrue(
+        problems.size() == 3
+            && problems.get(0).contains(convertedSword + "7]\"")
+            && problems.get(1).contains(convertedSword + "5]\"")
+            && problems.get(2).contains("was ignored"),
+        "Items with 1.20.1 NBT were not reported: " + problems);
+    helper.succeed();
+  }
+
+  public static void presetItemComponentsAreValid(GameTestHelper helper) {
+    ItemParser itemParser = new ItemParser(helper.getLevel().registryAccess());
+    for (String preset : List.of("modern", "server")) {
+      for (String file : List.of("advent", "christmas", "welcome_package")) {
+        TrackDefinition track = loadPresetTrack("gametest_" + file, preset, file);
+        for (RewardDay day : track.rewards().days()) {
+          for (RewardEntry entry : day.entries()) {
+            if (entry.components() == null) {
+              continue;
+            }
+
+            try {
+              itemParser.parse(new StringReader(entry.id() + entry.components()));
+            } catch (CommandSyntaxException exception) {
+              helper.fail(
+                  "Preset "
+                      + preset
+                      + "/"
+                      + file
+                      + " has invalid components "
+                      + entry.components()
+                      + ": "
+                      + exception.getMessage());
+            }
+          }
+        }
+      }
+    }
+    helper.succeed();
+  }
+
+  public static void wikiItemExamplesAreValid(GameTestHelper helper) {
+    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+    helper.assertTrue(
+        itemProblem(
+                RewardEntry.item("minecraft:diamond_sword", 1, "[minecraft:not_a_component=1]"),
+                registries)
+            != null,
+        "An unknown item component was not reported");
+
+    List<WikiExamples.Block> examples = new ArrayList<>();
+    try {
+      examples.addAll(WikiExamples.trackBlocks());
+      examples.addAll(WikiExamples.rewardFormatExamples());
+    } catch (IllegalStateException | UncheckedIOException exception) {
+      helper.fail("Unable to read the wiki examples: " + exception.getMessage());
+    }
+    helper.assertTrue(examples.size() >= 30, "Only " + examples.size() + " wiki examples found");
+
+    List<ItemStack> itemStacks = new ArrayList<>();
+    int skippedItemsOfMissingMods = 0;
+    for (WikiExamples.Block example : examples) {
+      List<String> problems = new ArrayList<>();
+      TrackDefinition track =
+          TrackDefinition.parse("wiki", WikiExamples.asTrackJson(example.text()), problems);
+      helper.assertTrue(problems.isEmpty(), example.label() + " has problems: " + problems);
+      for (RewardEntry entry : rewardEntries(track)) {
+        if (entry.type() != RewardType.ITEM) {
+          continue;
+        }
+        if (!entry.id().startsWith("minecraft:")) {
+          skippedItemsOfMissingMods++;
+          continue;
+        }
+
+        String problem = itemProblem(entry, registries);
+        helper.assertTrue(problem == null, example.label() + ": " + problem);
+        itemStacks.add(RewardItems.toItemStack(entry, registries));
+      }
+    }
+    LogManager.getLogger(Constants.LOG_NAME)
+        .info(
+            "Checked {} wiki item rewards from {} examples, skipped {} items of other mods",
+            itemStacks.size(),
+            examples.size(),
+            skippedItemsOfMissingMods);
+
+    helper.assertTrue(
+        itemStacks.stream()
+            .anyMatch(
+                itemStack ->
+                    itemStack.is(Items.LEATHER_BOOTS) && itemStack.has(DataComponents.DYED_COLOR)),
+        "The dyed leather boots example has no dyed_color");
+    helper.assertTrue(
+        itemStacks.stream()
+            .anyMatch(
+                itemStack ->
+                    itemStack.is(Items.CROSSBOW) && itemStack.getEnchantments().size() == 2),
+        "The crossbow example does not have its two enchantments");
+    helper.assertTrue(
+        itemStacks.stream()
+            .anyMatch(
+                itemStack ->
+                    itemStack.is(Items.ENCHANTED_BOOK)
+                        && itemStack.has(DataComponents.STORED_ENCHANTMENTS)),
+        "The enchanted book examples have no stored_enchantments");
+    helper.succeed();
+  }
+
+  private static Set<RewardEntry> rewardEntries(TrackDefinition track) {
+    TrackRewards rewards = track.rewards();
+    FillSettings fill = rewards.fill();
+    List<RewardDay> days = new ArrayList<>(rewards.days());
+    rewards.months().values().forEach(days::addAll);
+    days.addAll(rewards.milestones().values());
+    Set<RewardEntry> entries = new LinkedHashSet<>();
+    days.forEach(day -> entries.addAll(day.entries()));
+    entries.addAll(fill.normal());
+    entries.addAll(fill.rare());
+    entries.addAll(fill.lootBag());
+    fill.pools().pools().values().forEach(pool -> entries.addAll(pool.entries()));
+    return entries;
+  }
+
+  private static String itemProblem(RewardEntry entry, HolderLookup.Provider registries) {
+    DataComponentPatch declaredComponents = DataComponentPatch.EMPTY;
+    if (entry.components() != null) {
+      try {
+        declaredComponents =
+            new ItemParser(registries)
+                .parse(new StringReader(entry.id() + entry.components()))
+                .components();
+      } catch (CommandSyntaxException exception) {
+        return "invalid components " + entry.components() + ": " + exception.getMessage();
+      }
+    }
+
+    ItemStack itemStack = RewardItems.toItemStack(entry, registries);
+    if (itemStack.isEmpty()) {
+      return "unknown item " + entry.id();
+    }
+    for (Map.Entry<DataComponentType<?>, Optional<?>> component : declaredComponents.entrySet()) {
+      if (!Objects.equals(itemStack.get(component.getKey()), component.getValue().orElse(null))) {
+        return entry.id() + " lost the component " + component.getKey();
+      }
+    }
+    return null;
   }
 
   public static void weightedPoolsUnlockByPlayedDays(GameTestHelper helper) {
@@ -172,20 +366,21 @@ public class RewardGameTests {
   }
 
   public static void legacyMarkerItemsAreSkipped(GameTestHelper helper) {
+    Codec<StoredItem> itemCodec = ItemStorage.codec(ItemStorage.MINECRAFT_1_20_1_DATA_VERSION);
     for (String markerId :
         List.of("daily_rewards:lock_day", "daily_rewards:skip_day", "daily_rewards:empty")) {
       CompoundTag markerItem = new CompoundTag();
       markerItem.putString("id", markerId);
       markerItem.putByte("Count", (byte) 1);
       helper.assertTrue(
-          RewardItems.fromItemStack(ItemStack.of(markerItem)) == null,
+          LegacyDataMigrator.importItem(markerItem, itemCodec).isEmpty(),
           "Legacy marker " + markerId + " was imported as reward");
     }
 
     CompoundTag rewardItem = new CompoundTag();
     rewardItem.putString("id", "minecraft:diamond");
     rewardItem.putByte("Count", (byte) 2);
-    RewardEntry entry = RewardItems.fromItemStack(ItemStack.of(rewardItem));
+    RewardEntry entry = LegacyDataMigrator.importItem(rewardItem, itemCodec).orElse(null);
     helper.assertTrue(
         entry != null && entry.id().equals("minecraft:diamond") && entry.count() == 2,
         "Legacy reward item was not imported: " + entry);
@@ -467,7 +662,7 @@ public class RewardGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_legacy");
-      NbtIo.writeCompressed(root, dataFolder.resolve(Constants.MOD_ID + "_user.dat").toFile());
+      NbtIo.writeCompressed(root, dataFolder.resolve(Constants.MOD_ID + "_user.dat"));
       RewardSavedData data = new RewardSavedData();
       helper.assertTrue(
           LegacyDataMigrator.migrate(dataFolder, data) == 1, "5.x player data was not imported");
@@ -617,13 +812,20 @@ public class RewardGameTests {
   // Forge 47 PlayerList.placeNewPlayer calls NetworkHooks.sendMCRegistryPackets, which needs a
   // channel, so GameTestHelper.makeMockServerPlayerInLevel fails there.
   static ServerPlayer createMockPlayer(GameTestHelper helper) {
+    CommonListenerCookie cookie =
+        CommonListenerCookie.createInitial(
+            new GameProfile(UUID.randomUUID(), "test-mock-player"), false);
     ServerPlayer serverPlayer =
         new ServerPlayer(
             helper.getLevel().getServer(),
             helper.getLevel(),
-            new GameProfile(UUID.randomUUID(), "test-mock-player"));
+            cookie.gameProfile(),
+            cookie.clientInformation());
     new ServerGamePacketListenerImpl(
-        helper.getLevel().getServer(), new Connection(PacketFlow.SERVERBOUND), serverPlayer);
+        helper.getLevel().getServer(),
+        new Connection(PacketFlow.SERVERBOUND),
+        serverPlayer,
+        cookie);
     return serverPlayer;
   }
 
@@ -681,6 +883,15 @@ public class RewardGameTests {
     } catch (IOException exception) {
       throw new GameTestAssertException("Unable to read preset " + resource + ": " + exception);
     }
+  }
+
+  static void writeSavedData(
+      Path dataFolder, String fileId, SavedData savedData, HolderLookup.Provider registries)
+      throws IOException {
+    CompoundTag fileTag = new CompoundTag();
+    fileTag.put("data", savedData.save(new CompoundTag(), registries));
+    NbtUtils.addCurrentDataVersion(fileTag);
+    NbtIo.writeCompressed(fileTag, dataFolder.resolve(fileId + ".dat"));
   }
 
   static void deleteFolder(Path folder) {

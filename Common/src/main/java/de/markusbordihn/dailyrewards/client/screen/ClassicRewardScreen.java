@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -53,8 +54,6 @@ public class ClassicRewardScreen extends RewardScreen {
   private static final int SIDE_TAB_WIDTH = 32;
   private static final int SIDE_TAB_HEIGHT = 28;
   private static final int SIDE_TAB_TOP = 18;
-  private static final int SIDE_TAB_V = 64;
-  private static final int SIDE_TAB_V_SELECTED = 92;
   private static final int SIDE_TAB_PANEL_OVERLAP = 4;
 
   private static ClassicView playerChosenView = null;
@@ -203,6 +202,17 @@ public class ClassicRewardScreen extends RewardScreen {
     this.renderSideTabs(guiGraphics, true);
   }
 
+  private static ResourceLocation sideTabSprite(int index, int tabCount, boolean selected) {
+    String position = "middle";
+    if (index == 0) {
+      position = "top";
+    } else if (index == tabCount - 1) {
+      position = "bottom";
+    }
+    return ResourceLocation.withDefaultNamespace(
+        "advancements/tab_left_" + position + (selected ? "_selected" : ""));
+  }
+
   private void renderSideTabs(GuiGraphics guiGraphics, boolean selectedOnly) {
     List<ClassicView> views = this.getViews();
     if (views.size() < 2) {
@@ -216,16 +226,8 @@ public class ClassicRewardScreen extends RewardScreen {
       }
       int x = this.sideTabX();
       int y = this.sideTabY(index);
-      // First, middle and last tab have different borders in the vanilla texture.
-      int u = index == 0 ? 0 : index == views.size() - 1 ? 2 * SIDE_TAB_WIDTH : SIDE_TAB_WIDTH;
-      guiGraphics.blit(
-          GuiSprites.VANILLA_ADVANCEMENT_TABS,
-          x,
-          y,
-          u,
-          selected ? SIDE_TAB_V_SELECTED : SIDE_TAB_V,
-          SIDE_TAB_WIDTH,
-          SIDE_TAB_HEIGHT);
+      guiGraphics.blitSprite(
+          sideTabSprite(index, views.size(), selected), x, y, SIDE_TAB_WIDTH, SIDE_TAB_HEIGHT);
       switch (tabView) {
         case COMPACT -> guiGraphics.renderItem(new ItemStack(Items.CLOCK), x + 10, y + 6);
         case OVERVIEW ->

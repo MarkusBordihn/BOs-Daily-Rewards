@@ -22,6 +22,7 @@ package de.markusbordihn.dailyrewards.rewards;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.core.JoinReminderSchedule;
+import de.markusbordihn.dailyrewards.core.storage.RewardSyntax;
 import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
@@ -30,6 +31,7 @@ import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.network.ServerNetworkHandler;
+import de.markusbordihn.dailyrewards.saveddata.ItemStorage;
 import de.markusbordihn.dailyrewards.saveddata.LegacyDataMigrator;
 import de.markusbordihn.dailyrewards.saveddata.RewardSavedData;
 import java.time.Duration;
@@ -71,6 +73,7 @@ public class RewardManager {
   public static void handleServerStartedEvent(MinecraftServer minecraftServer) {
     log.info("{} Starting daily rewards on {} ...", Constants.LOG_ICON_NAME, minecraftServer);
     server = minecraftServer;
+    RewardSyntax.setLegacyNbtConverter(ItemStorage::convertLegacyNbt);
     DailyRewardsConfig.load();
     TrackRegistry.prepareConfig();
     TrackRegistry.load(minecraftServer);
@@ -460,8 +463,10 @@ public class RewardManager {
         Messages.prefix()
             .append(
                 itemRewards.size() == 1
-                    ? Messages.rewardReady(serverPlayer.getName(), itemRewards.get(0))
-                    : Messages.rewardsReadySummary(serverPlayer.getName(), itemRewards));
+                    ? Messages.rewardReady(
+                        serverPlayer.getName(), itemRewards.get(0), serverPlayer.registryAccess())
+                    : Messages.rewardsReadySummary(
+                        serverPlayer.getName(), itemRewards, serverPlayer.registryAccess()));
     if (DailyRewardsConfig.showRewardClaimCommandMessage && DailyRewardsConfig.allowPlayerCommand) {
       message.append(" ").append(Messages.claimCommand());
     }

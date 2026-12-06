@@ -114,7 +114,7 @@ public class TrackEditor {
     return existing.type() == RewardType.ITEM
         && entry.type() == RewardType.ITEM
         && existing.id().equals(entry.id())
-        && Objects.equals(existing.nbt(), entry.nbt())
+        && Objects.equals(existing.components(), entry.components())
         && Objects.equals(existing.name(), entry.name())
         && existing.rarity() == entry.rarity();
   }

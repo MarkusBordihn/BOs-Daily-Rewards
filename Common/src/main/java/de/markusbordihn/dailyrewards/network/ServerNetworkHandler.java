@@ -45,6 +45,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BinaryOperator;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -103,6 +104,7 @@ public class ServerNetworkHandler {
         NetworkMessages.KEY_CLASSIC_VIEW,
         (testView != null ? testView : DailyRewardsConfig.getClassicView()).id());
     ScreenStyle overrideStyle = testStyle != null ? testStyle : forcedStyle;
+    HolderLookup.Provider registries = serverPlayer.registryAccess();
 
     LocalDate today = RewardManager.today();
     ListTag tracks = new ListTag();
@@ -119,19 +121,24 @@ public class ServerNetworkHandler {
       if (track.enabled()
           && RewardManager.isEligible(serverPlayer, track, today)
           && !TrackLogic.isHiddenAsCompleted(track, state, today)) {
-        tracks.add(buildTrack(track, state, plan, dayStates, profile, today, overrideStyle));
+        tracks.add(
+            buildTrack(track, state, plan, dayStates, profile, today, overrideStyle, registries));
       }
 
-      addOlderRewards(older, track.id(), state, dayStates);
+      addOlderRewards(older, track.id(), state, dayStates, registries);
     }
-    addRewardsOfRemovedTracks(older, profile);
+    addRewardsOfRemovedTracks(older, profile, registries);
     payload.put(NetworkMessages.KEY_TRACKS, tracks);
     payload.put(NetworkMessages.KEY_OLDER, older);
     return payload;
   }
 
   private static void addOlderRewards(
-      ListTag older, String trackId, TrackState state, List<DayState> dayStates) {
+      ListTag older,
+      String trackId,
+      TrackState state,
+      List<DayState> dayStates,
+      HolderLookup.Provider registries) {
     for (PendingReward pendingReward : state.pending()) {
       boolean visibleInGrid =
           pendingReward.period().equals(state.periodKey())
@@ -139,33 +146,36 @@ public class ServerNetworkHandler {
               && pendingReward.day() < dayStates.size()
               && dayStates.get(pendingReward.day()) == DayState.CLAIMABLE;
       if (!visibleInGrid) {
-        older.add(createOlderRewardTag(trackId, pendingReward));
+        older.add(createOlderRewardTag(trackId, pendingReward, registries));
       }
     }
   }
 
   // Rewards of tracks which do not exist anymore (removed track, 5.x import into a track which
   // is not installed) stay claimable with "claim all".
-  private static void addRewardsOfRemovedTracks(ListTag older, PlayerProfile profile) {
+  private static void addRewardsOfRemovedTracks(
+      ListTag older, PlayerProfile profile, HolderLookup.Provider registries) {
     for (Map.Entry<String, TrackState> entry : profile.tracks().entrySet()) {
       if (TrackRegistry.contains(entry.getKey())) {
         continue;
       }
       for (PendingReward pendingReward : entry.getValue().pending()) {
-        older.add(createOlderRewardTag(entry.getKey(), pendingReward));
+        older.add(createOlderRewardTag(entry.getKey(), pendingReward, registries));
       }
     }
   }
 
-  private static CompoundTag createOlderRewardTag(String trackId, PendingReward pendingReward) {
+  private static CompoundTag createOlderRewardTag(
+      String trackId, PendingReward pendingReward, HolderLookup.Provider registries) {
     RewardDay pendingDay = new RewardDay(pendingReward.entries());
     CompoundTag compoundTag = new CompoundTag();
     compoundTag.putString("Track", trackId);
     compoundTag.putString("Period", pendingReward.period());
     compoundTag.putInt("Day", pendingReward.day());
     compoundTag.put(
-        "Item", RewardItems.toDisplayStack(pendingDay.displayEntry()).save(new CompoundTag()));
-    compoundTag.put("Lines", describe(pendingReward.entries()));
+        "Item",
+        RewardItems.toDisplayStack(pendingDay.displayEntry(), registries).saveOptional(registries));
+    compoundTag.put("Lines", describe(pendingReward.entries(), registries));
     return compoundTag;
   }
 
@@ -176,12 +186,13 @@ public class ServerNetworkHandler {
       List<DayState> dayStates,
       PlayerProfile profile,
       LocalDate today,
-      ScreenStyle overrideStyle) {
+      ScreenStyle overrideStyle,
+      HolderLookup.Provider registries) {
 
     CompoundTag tag = new CompoundTag();
     tag.putString("Id", track.id());
-    tag.putString("Title", Component.Serializer.toJson(Messages.trackTitle(track)));
-    tag.put("Icon", trackIcon(track).save(new CompoundTag()));
+    tag.putString("Title", Component.Serializer.toJson(Messages.trackTitle(track), registries));
+    tag.put("Icon", trackIcon(track, registries).saveOptional(registries));
     tag.putString("Type", track.type().id());
     tag.putString("Style", track.display().screen().id());
     if (track.display().banner() != null) {
@@ -206,7 +217,7 @@ public class ServerNetworkHandler {
       tag.putString("EventStart", track.eventWindow().getStartDate(today).toString());
       tag.putString("EventEnd", track.eventWindow().getEndDate(today).toString());
     }
-    tag.put("Days", buildDays(track, state, plan, dayStates, today, overrideStyle));
+    tag.put("Days", buildDays(track, state, plan, dayStates, today, overrideStyle, registries));
     return tag;
   }
 
@@ -216,7 +227,8 @@ public class ServerNetworkHandler {
       List<RewardDay> plan,
       List<DayState> dayStates,
       LocalDate today,
-      ScreenStyle overrideStyle) {
+      ScreenStyle overrideStyle,
+      HolderLookup.Provider registries) {
     boolean showsAdventDoors =
         track.display().screen() == ScreenStyle.ADVENT || overrideStyle == ScreenStyle.ADVENT;
     boolean hidesUngrantedRewards = showsAdventDoors || !track.preview();
@@ -234,9 +246,10 @@ public class ServerNetworkHandler {
       RewardEntry displayEntry = new RewardDay(entries).displayEntry();
       boolean granted = dayState.isPast();
       if (granted || !hidesUngrantedRewards) {
-        dayTag.put("Item", RewardItems.toDisplayStack(displayEntry).save(new CompoundTag()));
+        dayTag.put(
+            "Item", RewardItems.toDisplayStack(displayEntry, registries).saveOptional(registries));
         dayTag.putString("Rarity", displayEntry.rarity().id());
-        dayTag.put("Lines", describe(entries));
+        dayTag.put("Lines", describe(entries, registries));
       } else if (showsAdventDoors && displayEntry.rarity().compareTo(RewardRarity.RARE) >= 0) {
         dayTag.putBoolean("Special", true);
       }
@@ -261,10 +274,10 @@ public class ServerNetworkHandler {
     return track.rewards().milestones().containsKey(streakAtDay) ? streakAtDay : null;
   }
 
-  public static ItemStack trackIcon(TrackDefinition track) {
+  public static ItemStack trackIcon(TrackDefinition track, HolderLookup.Provider registries) {
     String icon =
         track.display().icon() != null ? track.display().icon() : defaultIcon(track.type());
-    return RewardItems.toDisplayStack(RewardEntry.item(icon, 1));
+    return RewardItems.toDisplayStack(RewardEntry.item(icon, 1), registries);
   }
 
   private static String defaultIcon(TrackType type) {
@@ -277,10 +290,10 @@ public class ServerNetworkHandler {
     };
   }
 
-  public static ListTag describe(List<RewardEntry> entries) {
+  public static ListTag describe(List<RewardEntry> entries, HolderLookup.Provider registries) {
     ListTag lines = new ListTag();
-    for (Component line : RewardItems.describe(entries)) {
-      lines.add(StringTag.valueOf(Component.Serializer.toJson(line)));
+    for (Component line : RewardItems.describe(entries, registries)) {
+      lines.add(StringTag.valueOf(Component.Serializer.toJson(line, registries)));
     }
     return lines;
   }
@@ -307,14 +320,15 @@ public class ServerNetworkHandler {
                 BinaryOperator.maxBy(
                     Comparator.comparing(result -> result.day().displayEntry().rarity())))
             .orElseThrow();
+    HolderLookup.Provider registries = serverPlayer.registryAccess();
     NetworkHandlerManager.sendMessageToPlayer(
         new RewardToastMessage(
             grantedRewards.stream()
                 .map(grantedReward -> Messages.trackTitle(grantedReward.track()))
-                .map(Component.Serializer::toJson)
+                .map(title -> Component.Serializer.toJson(title, registries))
                 .toList(),
             highlight.dayIndex(),
-            RewardItems.toDisplayStack(highlight.day().displayEntry()),
+            RewardItems.toDisplayStack(highlight.day().displayEntry(), registries),
             highlight.day().displayEntry().rarity(),
             highlight.milestone() != null),
         serverPlayer);

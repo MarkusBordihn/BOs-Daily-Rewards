@@ -22,7 +22,9 @@ package de.markusbordihn.dailyrewards.network.message.server;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -30,14 +32,18 @@ public record OpenTrackEditorMessage(String trackId, int month, int page)
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "open_editor");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "open_editor");
+  public static final CustomPacketPayload.Type<OpenTrackEditorMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, OpenTrackEditorMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), OpenTrackEditorMessage::create);
 
-  public static OpenTrackEditorMessage create(FriendlyByteBuf buffer) {
+  public static OpenTrackEditorMessage create(RegistryFriendlyByteBuf buffer) {
     return new OpenTrackEditorMessage(buffer.readUtf(), buffer.readVarInt(), buffer.readVarInt());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeUtf(this.trackId == null ? "" : this.trackId);
     buffer.writeVarInt(this.month);
     buffer.writeVarInt(this.page);
@@ -46,6 +52,11 @@ public record OpenTrackEditorMessage(String trackId, int month, int page)
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<OpenTrackEditorMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

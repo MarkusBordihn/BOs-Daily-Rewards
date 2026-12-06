@@ -30,6 +30,7 @@ import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.loadPresetT
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.trackState;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.writeSavedData;
 
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.data.player.PlayerProfile;
@@ -393,7 +394,8 @@ public class RewardScenarioGameTests {
       CompoundTag dayOne =
           syncedDays(helper, createRewardData(serverPlayer), track).getCompound(0);
       helper.assertTrue(
-          ItemStack.of(dayOne.getCompound("Item")).is(Items.BREAD),
+          ItemStack.parseOptional(server.registryAccess(), dayOne.getCompound("Item"))
+              .is(Items.BREAD),
           "The screen shows the edited reward instead of the granted one: " + dayOne);
       RewardManager.claimAll(serverPlayer, track.id(), false);
       helper.assertTrue(
@@ -440,19 +442,15 @@ public class RewardScenarioGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_shuffle");
-      DimensionDataStorage storage =
-          new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper());
-      storage.set(RewardSavedData.FILE_ID, rewardData);
-      storage.set(TrackSavedData.FILE_ID, trackData);
-      storage.save();
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
+      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData, server.registryAccess());
       DimensionDataStorage reloaded =
-          new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper());
+          new DimensionDataStorage(
+              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
-          reloaded.computeIfAbsent(
-              RewardSavedData::load, RewardSavedData::new, RewardSavedData.FILE_ID);
+          reloaded.computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID);
       TrackSavedData loadedTracks =
-          reloaded.computeIfAbsent(
-              TrackSavedData::load, TrackSavedData::new, TrackSavedData.FILE_ID);
+          reloaded.computeIfAbsent(TrackSavedData.factory(), TrackSavedData.FILE_ID);
 
       for (TrackDefinition track : tracks) {
         TrackState state = rewardData.profile(uuid).trackState(track.id());
@@ -542,12 +540,10 @@ public class RewardScenarioGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_profile");
-      DimensionDataStorage storage =
-          new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper());
-      storage.set(RewardSavedData.FILE_ID, rewardData);
-      storage.save();
-      return new DimensionDataStorage(dataFolder.toFile(), server.getFixerUpper())
-          .computeIfAbsent(RewardSavedData::load, RewardSavedData::new, RewardSavedData.FILE_ID)
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
+      return new DimensionDataStorage(
+              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess())
+          .computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID)
           .profile(uuid);
     } catch (IOException exception) {
       throw new GameTestAssertException("Unable to prepare the data folder: " + exception);

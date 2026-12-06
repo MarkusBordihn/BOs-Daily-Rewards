@@ -23,7 +23,9 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -40,7 +42,11 @@ public record EditTrackDayMessage(
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "edit_day");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "edit_day");
+  public static final CustomPacketPayload.Type<EditTrackDayMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, EditTrackDayMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), EditTrackDayMessage::create);
 
   public static EditTrackDayMessage addFromInventory(
       String trackId, int month, int dayIndex, int inventorySlot, String revision) {
@@ -109,7 +115,7 @@ public record EditTrackDayMessage(
         revision);
   }
 
-  public static EditTrackDayMessage create(FriendlyByteBuf buffer) {
+  public static EditTrackDayMessage create(RegistryFriendlyByteBuf buffer) {
     return new EditTrackDayMessage(
         buffer.readUtf(),
         buffer.readVarInt(),
@@ -123,7 +129,7 @@ public record EditTrackDayMessage(
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeUtf(this.trackId);
     buffer.writeVarInt(this.month);
     buffer.writeVarInt(this.dayIndex);
@@ -138,6 +144,11 @@ public record EditTrackDayMessage(
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<EditTrackDayMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

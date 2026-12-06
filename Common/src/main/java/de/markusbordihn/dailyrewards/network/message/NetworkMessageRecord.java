@@ -20,26 +20,20 @@
 package de.markusbordihn.dailyrewards.network.message;
 
 import de.markusbordihn.dailyrewards.Constants;
-import io.netty.buffer.Unpooled;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public interface NetworkMessageRecord {
+public interface NetworkMessageRecord extends CustomPacketPayload {
 
   Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   ResourceLocation id();
 
-  void write(FriendlyByteBuf buffer);
-
-  default FriendlyByteBuf payload() {
-    FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
-    write(buffer);
-    return buffer;
-  }
+  void write(RegistryFriendlyByteBuf buffer);
 
   default void handleClient() {
     log.error("Network message client handler not implemented for {}", this);

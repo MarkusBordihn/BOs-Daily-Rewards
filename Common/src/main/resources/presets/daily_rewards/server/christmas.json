@@ -16,10 +16,9 @@
     ],
     [
       {
-        "item": "minecraft:enchanted_book",
+        "item": "minecraft:enchanted_book[minecraft:stored_enchantments={levels:{\"minecraft:mending\":1}}]",
         "name": "Boxing Day Book",
-        "rarity": "rare",
-        "nbt": "{StoredEnchantments:[{id:\"minecraft:mending\",lvl:1s}]}"
+        "rarity": "rare"
       },
       "minecraft:cookie*16"
     ]

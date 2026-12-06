@@ -31,11 +31,14 @@ import com.mojang.serialization.MapLike;
 import com.mojang.serialization.RecordBuilder;
 import com.mojang.serialization.codecs.PrimitiveCodec;
 import de.markusbordihn.dailyrewards.Constants;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.LogManager;
@@ -129,11 +132,15 @@ public class LenientCodecs {
   }
 
   public static <A> Codec<A> json(
-      Function<JsonElement, A> reader, Function<A, JsonElement> writer) {
+      BiFunction<JsonElement, Consumer<String>, A> reader, Function<A, JsonElement> writer) {
     return Codec.PASSTHROUGH.comapFlatMap(
         dynamic -> {
+          List<String> problems = new ArrayList<>();
           try {
-            return DataResult.success(reader.apply(dynamic.convert(JsonOps.INSTANCE).getValue()));
+            A value = reader.apply(dynamic.convert(JsonOps.INSTANCE).getValue(), problems::add);
+            return problems.isEmpty()
+                ? DataResult.success(value)
+                : DataResult.error(() -> String.join(" ", problems), value);
           } catch (RuntimeException exception) {
             return DataResult.error(exception::getMessage);
           }

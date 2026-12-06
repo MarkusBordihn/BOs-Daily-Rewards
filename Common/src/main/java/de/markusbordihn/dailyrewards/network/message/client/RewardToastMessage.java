@@ -26,6 +26,9 @@ import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 
@@ -38,22 +41,26 @@ public record RewardToastMessage(
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "reward_toast");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "reward_toast");
+  public static final CustomPacketPayload.Type<RewardToastMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, RewardToastMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), RewardToastMessage::create);
 
-  public static RewardToastMessage create(FriendlyByteBuf buffer) {
+  public static RewardToastMessage create(RegistryFriendlyByteBuf buffer) {
     return new RewardToastMessage(
         buffer.readList(FriendlyByteBuf::readUtf),
         buffer.readVarInt(),
-        buffer.readItem(),
+        ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
         buffer.readEnum(RewardRarity.class),
         buffer.readBoolean());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeCollection(this.trackTitles, FriendlyByteBuf::writeUtf);
     buffer.writeVarInt(this.day);
-    buffer.writeItem(this.itemStack);
+    ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, this.itemStack);
     buffer.writeEnum(this.rarity);
     buffer.writeBoolean(this.milestone);
   }
@@ -61,6 +68,11 @@ public record RewardToastMessage(
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<RewardToastMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

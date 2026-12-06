@@ -159,7 +159,8 @@ public class RewardCommand extends Command {
               Component.literal(
                       " [" + pendingReward.period() + " day " + (pendingReward.day() + 1) + "] ")
                   .withStyle(ChatFormatting.GOLD);
-          for (Component name : RewardItems.describe(pendingReward.entries())) {
+          for (Component name :
+              RewardItems.describe(pendingReward.entries(), source.registryAccess())) {
             line.append(name).append(" ");
           }
           sendInfoMessage(source, line);

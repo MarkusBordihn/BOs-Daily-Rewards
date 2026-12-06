@@ -28,6 +28,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -56,17 +60,15 @@ class ConfigBackupsTest {
   }
 
   @Test
-  void copiesConfigTracksAndWorldFiles() throws IOException {
-    Path worldFile = this.root.resolve("world/data/daily_rewards_players.dat");
-    Files.createDirectories(worldFile.getParent());
-    Files.writeString(worldFile, "data");
-    Path missingWorldFile = this.root.resolve("world/data/daily_rewards_tracks.dat");
+  void copiesConfigTracksAndWritesWorldData() throws IOException {
+    CompoundTag playersTag = new CompoundTag();
+    playersTag.putString("player", "data");
 
     Path backup =
         ConfigBackups.create(
             this.configDirectory(),
             this.backupsDirectory(),
-            List.of(worldFile, missingWorldFile),
+            Map.of("daily_rewards_players", playersTag),
             "manual",
             NOW);
 
@@ -75,7 +77,10 @@ class ConfigBackupsTest {
         "preset=modern", Files.readString(backup.resolve(DailyRewardsConfig.CONFIG_FILE_NAME)));
     assertTrue(Files.isRegularFile(backup.resolve("tracks/monthly.json")));
     assertTrue(Files.isRegularFile(backup.resolve("tracks/nested/event.json")));
-    assertTrue(Files.isRegularFile(backup.resolve("world/daily_rewards_players.dat")));
+    assertEquals(
+        playersTag,
+        NbtIo.readCompressed(
+            backup.resolve("world/daily_rewards_players.dat"), NbtAccounter.unlimitedHeap()));
     assertFalse(Files.exists(backup.resolve("world/daily_rewards_tracks.dat")));
     assertFalse(Files.exists(backup.resolve(ConfigBackups.BACKUPS_FOLDER)));
   }
@@ -84,9 +89,9 @@ class ConfigBackupsTest {
   void addsSuffixWhenNameIsTaken() throws IOException {
     Path configDirectory = this.configDirectory();
     Path first =
-        ConfigBackups.create(configDirectory, this.backupsDirectory(), List.of(), "manual", NOW);
+        ConfigBackups.create(configDirectory, this.backupsDirectory(), Map.of(), "manual", NOW);
     Path second =
-        ConfigBackups.create(configDirectory, this.backupsDirectory(), List.of(), "manual", NOW);
+        ConfigBackups.create(configDirectory, this.backupsDirectory(), Map.of(), "manual", NOW);
 
     assertEquals("2026-09-28_14-30-05_manual", first.getFileName().toString());
     assertEquals("2026-09-28_14-30-05_manual_2", second.getFileName().toString());
@@ -99,8 +104,8 @@ class ConfigBackupsTest {
   void listsNewestFirstAndIgnoresForeignFolders() throws IOException {
     Path configDirectory = this.configDirectory();
     ConfigBackups.create(
-        configDirectory, this.backupsDirectory(), List.of(), "old", NOW.minusDays(1));
-    ConfigBackups.create(configDirectory, this.backupsDirectory(), List.of(), "new", NOW);
+        configDirectory, this.backupsDirectory(), Map.of(), "old", NOW.minusDays(1));
+    ConfigBackups.create(configDirectory, this.backupsDirectory(), Map.of(), "new", NOW);
     Files.createDirectories(this.backupsDirectory().resolve("keep_me"));
 
     assertEquals(
@@ -114,7 +119,7 @@ class ConfigBackupsTest {
     Path configDirectory = this.configDirectory();
     for (int day = 0; day < 12; day++) {
       ConfigBackups.create(
-          configDirectory, this.backupsDirectory(), List.of(), "manual", NOW.plusDays(day));
+          configDirectory, this.backupsDirectory(), Map.of(), "manual", NOW.plusDays(day));
     }
     Files.createDirectories(this.backupsDirectory().resolve("keep_me"));
 

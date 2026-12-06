@@ -26,9 +26,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
@@ -38,11 +35,9 @@ import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
+import de.markusbordihn.dailyrewards.gametest.WikiExamples;
 import java.io.IOException;
 import java.io.StringReader;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -53,104 +48,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class WikiExamplesTest {
 
-  private static final List<String> PAGES_WITH_TRACKS =
-      List.of("Example-Tracks.md", "Reward-Tracks.md", "Rewards-and-Rarities.md", "Advent-Calendar.md");
   private static final String EXAMPLES = "Example-Tracks.md";
-  private static final Pattern HEADING = Pattern.compile("^#{2,3} +(.+)$", Pattern.MULTILINE);
   private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
   private static final long SEED = 42L;
 
-  private record WikiBlock(String page, String section, String text) {
-    String label() {
-      return this.page + " / " + this.section;
-    }
-  }
-
-  private static Path wikiDirectory() {
-    Path workingDirectory = Path.of("").toAbsolutePath();
-    Path projectRoot = workingDirectory;
-    while (projectRoot != null && !Files.isRegularFile(projectRoot.resolve("settings.gradle"))) {
-      projectRoot = projectRoot.getParent();
-    }
-    assertNotNull(projectRoot, "No settings.gradle above " + workingDirectory);
-    Path wiki = projectRoot.resolve("wiki");
-    assertTrue(
-        Files.isRegularFile(wiki.resolve(EXAMPLES)),
-        "The wiki submodule is missing at " + wiki + ", run: git submodule update --init wiki");
-    return wiki;
-  }
-
-  private static List<WikiBlock> blocks(String page, String language) {
-    String markdown;
-    try {
-      markdown = Files.readString(wikiDirectory().resolve(page), StandardCharsets.UTF_8);
-    } catch (IOException exception) {
-      throw new AssertionError("Unable to read wiki page " + page, exception);
-    }
-    Matcher blockMatcher =
-        Pattern.compile("```" + language + "\\R(.*?)```", Pattern.DOTALL).matcher(markdown);
-    List<WikiBlock> result = new ArrayList<>();
-    while (blockMatcher.find()) {
-      Matcher headingMatcher = HEADING.matcher(markdown.substring(0, blockMatcher.start()));
-      String section = "";
-      while (headingMatcher.find()) {
-        section = headingMatcher.group(1).trim();
-      }
-      result.add(new WikiBlock(page, section, blockMatcher.group(1)));
-    }
-    assertFalse(result.isEmpty(), "No ```" + language + " block in " + page);
-    return result;
-  }
-
-  private static boolean isTrack(JsonObject json) {
-    return json.has("type") || json.has("days") || json.has("months");
-  }
-
-  private static JsonObject asTrackJson(String text) {
-    String trimmed = text.trim();
-    if (trimmed.startsWith("\"")) {
-      return JsonParser.parseString("{\"type\":\"monthly\"," + trimmed + "}").getAsJsonObject();
-    }
-
-    JsonElement json = JsonParser.parseString(trimmed);
-    JsonObject track = new JsonObject();
-    track.addProperty("type", "once");
-    if (json.isJsonArray()) {
-      track.add("days", json);
-      return track;
-    }
-    if (isTrack(json.getAsJsonObject())) {
-      return json.getAsJsonObject();
-    }
-    track.add("days", JsonParser.parseString("[" + trimmed + "]"));
-    return track;
-  }
-
-  private static TrackDefinition parse(WikiBlock block) {
+  private static TrackDefinition parse(WikiExamples.Block block) {
     List<String> problems = new ArrayList<>();
     TrackDefinition track =
         assertDoesNotThrow(
-            () -> TrackDefinition.parse("wiki", asTrackJson(block.text()), problems),
+            () -> TrackDefinition.parse("wiki", WikiExamples.asTrackJson(block.text()), problems),
             block.label());
     assertEquals(List.of(), problems, block.label());
     return track;
   }
 
-  private static Stream<WikiBlock> allJsonBlocks() {
-    return PAGES_WITH_TRACKS.stream().flatMap(page -> blocks(page, "json").stream());
-  }
-
   private static List<TrackDefinition> tracks(String page, String section) {
     List<TrackDefinition> result =
-        blocks(page, "json").stream()
+        WikiExamples.blocks(page, "json").stream()
             .filter(block -> block.section().equals(section))
             .map(WikiExamplesTest::parse)
             .toList();
@@ -229,13 +148,22 @@ class WikiExamplesTest {
   @Test
   @DisplayName("Every JSON block of the wiki parses without problems")
   void everyJsonBlockParsesWithoutProblems() {
-    assertTrue(allJsonBlocks().map(WikiExamplesTest::parse).count() >= 19);
+    assertTrue(
+        WikiExamples.trackBlocks().stream().map(WikiExamplesTest::parse).count() >= 19);
+  }
+
+  @Test
+  @DisplayName("Every reward format example of the wiki table parses without problems")
+  void everyRewardFormatExampleParsesWithoutProblems() {
+    List<WikiExamples.Block> examples = WikiExamples.rewardFormatExamples();
+    examples.forEach(WikiExamplesTest::parse);
+    assertTrue(examples.size() >= 11, "reward format examples: " + examples.size());
   }
 
   @Test
   @DisplayName("Every wiki track gives one reward per played day for 400 days")
   void everyWikiTrackGivesOneRewardPerPlayedDay() {
-    for (WikiBlock block : allJsonBlocks().toList()) {
+    for (WikiExamples.Block block : WikiExamples.trackBlocks()) {
       TrackDefinition track = parse(block);
       TrackState state = TrackState.EMPTY;
       Map<String, Integer> grantsPerPeriod = new HashMap<>();
@@ -403,7 +331,7 @@ class WikiExamplesTest {
   }
 
   @Test
-  @DisplayName("Modpack items keep their mod namespace and NBT")
+  @DisplayName("Modpack items keep their mod namespace and components")
   void modpackItems() {
     TrackDefinition track = track(EXAMPLES, "Modpack items");
     List<RewardEntry> entries =
@@ -412,7 +340,8 @@ class WikiExamplesTest {
         List.of("create", "mekanism", "ae2", "create", "twilightforest"),
         entries.stream().map(entry -> entry.id().substring(0, entry.id().indexOf(':'))).toList());
     RewardEntry sword = entries.get(4);
-    assertEquals("{Enchantments:[{id:\"minecraft:fire_aspect\",lvl:2s}]}", sword.nbt());
+    assertEquals(
+        "[minecraft:enchantments={levels:{\"minecraft:fire_aspect\":2}}]", sword.components());
     assertEquals(RewardRarity.EPIC, sword.rarity());
   }
 
@@ -520,8 +449,8 @@ class WikiExamplesTest {
   @Test
   @DisplayName("Players in another time zone: the day starts at 6:00 New York time, also on DST day")
   void playersInAnotherTimeZone() throws IOException {
-    List<WikiBlock> settings =
-        blocks("Configuration.md", "properties").stream()
+    List<WikiExamples.Block> settings =
+        WikiExamples.blocks("Configuration.md", "properties").stream()
             .filter(block -> block.section().equals("Players in another time zone"))
             .toList();
     assertEquals(1, settings.size());

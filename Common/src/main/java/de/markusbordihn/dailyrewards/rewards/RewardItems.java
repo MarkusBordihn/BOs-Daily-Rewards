@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dailyrewards.rewards;
 
+import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
@@ -28,9 +29,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.arguments.item.ItemInput;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.TagParser;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -54,7 +57,7 @@ public class RewardItems {
     return BuiltInRegistries.ITEM.getOptional(location).filter(item -> item != Items.AIR);
   }
 
-  public static ItemStack toItemStack(RewardEntry entry) {
+  public static ItemStack toItemStack(RewardEntry entry, HolderLookup.Provider registries) {
     if (entry.type() != RewardType.ITEM) {
       return ItemStack.EMPTY;
     }
@@ -64,28 +67,30 @@ public class RewardItems {
       return ItemStack.EMPTY;
     }
     ItemStack itemStack = new ItemStack(item.get(), entry.count());
-    if (entry.nbt() != null) {
+    if (entry.components() != null) {
       try {
-        itemStack.setTag(TagParser.parseTag(entry.nbt()));
+        itemStack.applyComponents(
+            new ItemParser(registries)
+                .parse(new StringReader(entry.id() + entry.components()))
+                .components());
       } catch (CommandSyntaxException exception) {
         log.error(
-            "Invalid NBT {} for reward item {}: {}",
-            entry.nbt(),
+            "Invalid components {} for reward item {}: {}",
+            entry.components(),
             entry.id(),
             exception.getMessage());
       }
     }
-    if (entry.name() != null && !itemStack.hasCustomHoverName()) {
-      itemStack.setHoverName(Component.literal(entry.name()));
+    if (entry.name() != null && !itemStack.has(DataComponents.CUSTOM_NAME)) {
+      itemStack.set(DataComponents.CUSTOM_NAME, Component.literal(entry.name()));
     }
     return itemStack;
   }
 
-  public static ItemStack toDisplayStack(RewardEntry entry) {
+  public static ItemStack toDisplayStack(RewardEntry entry, HolderLookup.Provider registries) {
     if (entry.type() == RewardType.ITEM) {
-      ItemStack itemStack = toItemStack(entry);
+      ItemStack itemStack = toItemStack(entry, registries);
       if (!itemStack.isEmpty()) {
-        // Item counts are synced as byte, large rewards are only shown with the max stack size.
         itemStack.setCount(
             Math.min(itemStack.getCount(), Math.min(64, itemStack.getMaxStackSize())));
         return itemStack;
@@ -100,23 +105,28 @@ public class RewardItems {
     return icon;
   }
 
-  public static RewardEntry fromItemStack(ItemStack itemStack) {
+  public static RewardEntry fromItemStack(ItemStack itemStack, HolderLookup.Provider registries) {
     if (itemStack == null || itemStack.isEmpty()) {
       return null;
     }
-    ResourceLocation id = BuiltInRegistries.ITEM.getKey(itemStack.getItem());
-    CompoundTag tag = itemStack.getTag();
+    String id = BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
+    String itemText =
+        new ItemInput(itemStack.getItemHolder(), itemStack.getComponentsPatch())
+            .serialize(registries);
     return RewardEntry.item(
-        id.toString(), itemStack.getCount(), tag == null ? null : tag.toString());
+        id,
+        itemStack.getCount(),
+        itemText.startsWith(id) ? itemText.substring(id.length()) : null);
   }
 
-  public static MutableComponent getDisplayName(RewardEntry entry) {
+  public static MutableComponent getDisplayName(
+      RewardEntry entry, HolderLookup.Provider registries) {
     if (entry.name() != null) {
       return Component.literal(entry.name());
     }
     return switch (entry.type()) {
       case ITEM -> {
-        ItemStack itemStack = toItemStack(entry);
+        ItemStack itemStack = toItemStack(entry, registries);
         MutableComponent name =
             itemStack.isEmpty()
                 ? Component.literal(entry.id())
@@ -142,10 +152,11 @@ public class RewardItems {
     };
   }
 
-  public static List<Component> describe(List<RewardEntry> entries) {
+  public static List<Component> describe(
+      List<RewardEntry> entries, HolderLookup.Provider registries) {
     List<Component> result = new ArrayList<>();
     for (RewardEntry entry : entries) {
-      result.add(getDisplayName(entry).withStyle(getRarityColor(entry.rarity())));
+      result.add(getDisplayName(entry, registries).withStyle(getRarityColor(entry.rarity())));
     }
     return result;
   }

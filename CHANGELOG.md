@@ -1,4 +1,4 @@
-# Changelog for Daily Rewards (1.20.1)
+# Changelog for Daily Rewards (1.21.1)
 
 ## Note
 
@@ -7,7 +7,7 @@ the [GitHub History][history] instead.
 
 ### 6.0.0
 
-⚠️ Complete rewrite for Fabric, Forge and NeoForge 1.20.1. Configs and player progress of 5.x are
+⚠️ Complete rewrite for Fabric, Forge and NeoForge 1.21.1. Configs and player progress of 5.x are
 migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
 
 - Fixed #16, #18, #43 and #44 by reporting invalid config values instead of replacing them.
@@ -21,6 +21,7 @@ migrated automatically (see "Updating from 5.x" in the wiki), please make a back
 - Changed the reward day to use a configurable time zone and reset hour.
 - Changed unclaimed rewards to stay claimable after the month (`keepUnclaimedRewards`).
 - Changed the order of this month's open rewards, it is generated again after the update.
+- Changed item NBT in reward tracks to the `[components]` syntax, old NBT is converted and reported.
 - Removed `/DailyRewards` (use `/dailyrewards`) and the 5.x marker items, leftovers turn into air.
 - Added reward tracks (`monthly`, `weekly`, `streak`, `once`, `event`) in config and data packs.
 - Added missed day handling per track and streak milestones beyond 31 days (#19, #33).

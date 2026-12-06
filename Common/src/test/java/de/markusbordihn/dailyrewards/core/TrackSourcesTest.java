@@ -151,10 +151,12 @@ class TrackSourcesTest {
             streak,
             1,
             4,
-            RewardDay.of(RewardEntry.item("minecraft:diamond_sword", 1, "{Damage:3}")));
+            RewardDay.of(
+                RewardEntry.item("minecraft:diamond_sword", 1, "[minecraft:damage=3]")));
     assertEquals(5, edited.rewards().days().size());
     assertTrue(edited.rewards().days().get(2).isEmpty());
-    assertEquals("{Damage:3}", edited.rewards().days().get(4).displayEntry().nbt());
+    assertEquals(
+        "[minecraft:damage=3]", edited.rewards().days().get(4).displayEntry().components());
     assertEquals(5, edited.rewards().cycleLength(), "cycle is extended to the new day");
     assertEquals(2, streak.rewards().days().size(), "original is not changed");
 

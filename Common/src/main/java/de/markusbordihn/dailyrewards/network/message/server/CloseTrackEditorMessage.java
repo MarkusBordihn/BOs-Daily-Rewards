@@ -22,25 +22,36 @@ package de.markusbordihn.dailyrewards.network.message.server;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public record CloseTrackEditorMessage() implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "close_editor");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "close_editor");
+  public static final CustomPacketPayload.Type<CloseTrackEditorMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, CloseTrackEditorMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), CloseTrackEditorMessage::create);
 
-  public static CloseTrackEditorMessage create(FriendlyByteBuf buffer) {
+  public static CloseTrackEditorMessage create(RegistryFriendlyByteBuf buffer) {
     return new CloseTrackEditorMessage();
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {}
+  public void write(RegistryFriendlyByteBuf buffer) {}
 
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<CloseTrackEditorMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

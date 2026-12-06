@@ -25,26 +25,37 @@ import de.markusbordihn.dailyrewards.client.screen.RewardScreens;
 import de.markusbordihn.dailyrewards.network.NetworkMessages;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 
 public record RewardDataMessage(CompoundTag data) implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "reward_data");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "reward_data");
+  public static final CustomPacketPayload.Type<RewardDataMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, RewardDataMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), RewardDataMessage::create);
 
-  public static RewardDataMessage create(FriendlyByteBuf buffer) {
+  public static RewardDataMessage create(RegistryFriendlyByteBuf buffer) {
     return new RewardDataMessage(buffer.readNbt());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeNbt(this.data);
   }
 
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<RewardDataMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

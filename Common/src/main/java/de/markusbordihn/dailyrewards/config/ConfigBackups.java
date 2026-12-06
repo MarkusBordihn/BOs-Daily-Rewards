@@ -31,10 +31,15 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.saveddata.SavedData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -57,18 +62,17 @@ public class ConfigBackups {
   }
 
   public static Optional<Path> create(MinecraftServer server, String reason) {
-    server.overworld().getDataStorage().save();
-    Path dataFolder = server.getWorldPath(LevelResource.ROOT).resolve("data");
-    List<Path> worldFiles =
-        List.of(
-            dataFolder.resolve(RewardSavedData.FILE_ID + ".dat"),
-            dataFolder.resolve(TrackSavedData.FILE_ID + ".dat"));
+    HolderLookup.Provider registries = server.registryAccess();
+    Map<String, CompoundTag> worldData =
+        Map.of(
+            RewardSavedData.FILE_ID, savedDataFileTag(RewardSavedData.get(server), registries),
+            TrackSavedData.FILE_ID, savedDataFileTag(TrackSavedData.get(server), registries));
     try {
       Path backup =
           create(
               DailyRewardsConfig.getConfigDirectory(),
               getBackupsDirectory(),
-              worldFiles,
+              worldData,
               reason,
               LocalDateTime.now());
       prune(getBackupsDirectory(), MAX_BACKUPS);
@@ -83,7 +87,7 @@ public class ConfigBackups {
   public static Path create(
       Path configDirectory,
       Path backupsDirectory,
-      List<Path> worldFiles,
+      Map<String, CompoundTag> worldData,
       String reason,
       LocalDateTime now)
       throws IOException {
@@ -95,10 +99,20 @@ public class ConfigBackups {
     copyTree(
         configDirectory.resolve(DailyRewardsConfig.TRACKS_FOLDER),
         backup.resolve(DailyRewardsConfig.TRACKS_FOLDER));
-    for (Path worldFile : worldFiles) {
-      copyIfExists(worldFile, backup.resolve(WORLD_FOLDER).resolve(worldFile.getFileName()));
+    for (Map.Entry<String, CompoundTag> fileData : worldData.entrySet()) {
+      Path worldFile = backup.resolve(WORLD_FOLDER).resolve(fileData.getKey() + ".dat");
+      Files.createDirectories(worldFile.getParent());
+      NbtIo.writeCompressed(fileData.getValue(), worldFile);
     }
     return backup;
+  }
+
+  private static CompoundTag savedDataFileTag(
+      SavedData savedData, HolderLookup.Provider registries) {
+    CompoundTag fileTag = new CompoundTag();
+    fileTag.put("data", savedData.save(new CompoundTag(), registries));
+    NbtUtils.addCurrentDataVersion(fileTag);
+    return fileTag;
   }
 
   public static List<Path> list(Path backupsDirectory) throws IOException {

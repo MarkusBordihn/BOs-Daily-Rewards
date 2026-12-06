@@ -30,12 +30,30 @@ import de.markusbordihn.dailyrewards.data.rewards.RewardType;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 public final class RewardSyntax {
 
+  private static final String LEGACY_NBT_FIELD = "nbt";
+  private static final String COMPONENTS_EXAMPLE = "minecraft:diamond_sword[minecraft:damage=10]";
+
+  private static BiFunction<String, String, Optional<String>> legacyNbtConverter =
+      (id, legacyNbt) -> Optional.empty();
+
   private RewardSyntax() {}
 
+  public static void setLegacyNbtConverter(
+      BiFunction<String, String, Optional<String>> legacyNbtConverter) {
+    RewardSyntax.legacyNbtConverter = legacyNbtConverter;
+  }
+
   public static RewardDay parseDay(JsonElement element) {
+    return parseDay(element, RewardSyntax::reject);
+  }
+
+  public static RewardDay parseDay(JsonElement element, Consumer<String> problems) {
     if (element == null || element.isJsonNull()) {
       return RewardDay.EMPTY;
     }
@@ -43,11 +61,11 @@ public final class RewardSyntax {
     if (element.isJsonArray()) {
       List<RewardEntry> entries = new ArrayList<>();
       for (JsonElement entryElement : element.getAsJsonArray()) {
-        entries.add(parseEntry(entryElement));
+        entries.add(parseEntry(entryElement, problems));
       }
       return new RewardDay(entries);
     }
-    return new RewardDay(List.of(parseEntry(element)));
+    return new RewardDay(List.of(parseEntry(element, problems)));
   }
 
   public static JsonElement dayToJson(RewardDay day) {
@@ -66,22 +84,30 @@ public final class RewardSyntax {
   }
 
   public static RewardEntry parseEntry(JsonElement element) {
+    return parseEntry(element, RewardSyntax::reject);
+  }
+
+  public static RewardEntry parseEntry(JsonElement element, Consumer<String> problems) {
     if (element == null || element.isJsonNull()) {
       return RewardEntry.EMPTY;
     }
 
     if (element.isJsonPrimitive()) {
-      return parseShorthand(element.getAsString());
+      return parseShorthand(element.getAsString(), problems);
     }
 
     if (!element.isJsonObject()) {
       throw new IllegalArgumentException("Reward must be a string or an object: " + element);
     }
 
-    return parseObject(element.getAsJsonObject());
+    return parseObject(element.getAsJsonObject(), problems);
   }
 
   public static RewardEntry parseShorthand(String value) {
+    return parseShorthand(value, RewardSyntax::reject);
+  }
+
+  public static RewardEntry parseShorthand(String value, Consumer<String> problems) {
     if (value == null || value.isBlank()) {
       return RewardEntry.EMPTY;
     }
@@ -92,12 +118,20 @@ public final class RewardSyntax {
       return RewardEntry.special(specialType);
     }
 
-    String nbt = null;
-    int nbtStart = text.indexOf('{');
-    int nbtEnd = text.lastIndexOf('}');
-    if (nbtStart > 0 && nbtEnd > nbtStart) {
-      nbt = text.substring(nbtStart, nbtEnd + 1);
-      text = text.substring(0, nbtStart) + text.substring(nbtEnd + 1);
+    String components = null;
+    String legacyNbt = null;
+    int componentsStart = text.indexOf('[');
+    int componentsEnd = text.lastIndexOf(']');
+    int legacyNbtStart = text.indexOf('{');
+    int legacyNbtEnd = text.lastIndexOf('}');
+    if (legacyNbtStart > 0
+        && legacyNbtEnd > legacyNbtStart
+        && (componentsStart < 0 || legacyNbtStart < componentsStart)) {
+      legacyNbt = text.substring(legacyNbtStart, legacyNbtEnd + 1);
+      text = text.substring(0, legacyNbtStart) + text.substring(legacyNbtEnd + 1);
+    } else if (componentsStart > 0 && componentsEnd > componentsStart) {
+      components = text.substring(componentsStart, componentsEnd + 1);
+      text = text.substring(0, componentsStart) + text.substring(componentsEnd + 1);
     }
 
     // Count with "*" (new) or with ":" (Daily Rewards 5.x).
@@ -117,26 +151,31 @@ public final class RewardSyntax {
     if (text.isEmpty() || !text.matches("[a-z0-9_.\\-]+(:[a-z0-9_./\\-]+)?")) {
       throw new IllegalArgumentException("Invalid item id: " + value);
     }
-    return RewardEntry.item(text, count, nbt);
+    if (legacyNbt != null) {
+      components =
+          convertLegacyNbt(
+              RewardEntry.normalizeId(text),
+              legacyNbt,
+              "Item NBT " + legacyNbt + " in \"" + value + "\"",
+              problems);
+    }
+    return RewardEntry.item(text, count, components);
   }
 
   public static JsonElement entryToJson(RewardEntry entry) {
     if (entry.type() == RewardType.ITEM
-        && entry.nbt() == null
         && entry.name() == null
         && entry.icon() == null
         && entry.rarity() == RewardRarity.COMMON) {
-      return new JsonPrimitive(entry.count() > 1 ? entry.id() + "*" + entry.count() : entry.id());
+      return new JsonPrimitive(
+          entry.count() > 1 ? itemText(entry) + "*" + entry.count() : itemText(entry));
     }
 
     JsonObject json = new JsonObject();
     switch (entry.type()) {
       case ITEM -> {
-        json.addProperty("item", entry.id());
+        json.addProperty("item", itemText(entry));
         json.addProperty("count", entry.count());
-        if (entry.nbt() != null) {
-          json.addProperty("nbt", entry.nbt());
-        }
       }
       case XP -> json.addProperty("xp", entry.count());
       case LOOT_TABLE -> json.addProperty("loot_table", entry.id());
@@ -161,7 +200,33 @@ public final class RewardSyntax {
     return json;
   }
 
-  private static RewardEntry parseObject(JsonObject object) {
+  private static String itemText(RewardEntry entry) {
+    return entry.components() == null ? entry.id() : entry.id() + entry.components();
+  }
+
+  private static String convertLegacyNbt(
+      String id, String legacyNbt, String source, Consumer<String> problems) {
+    Optional<String> components = legacyNbtConverter.apply(id, legacyNbt);
+    if (components.isPresent()) {
+      problems.accept(
+          source
+              + " uses the NBT syntax of Minecraft 1.20.4 and older and was converted to \""
+              + id
+              + components.get()
+              + "\". Please use this [components] syntax in the file.");
+      return components.get();
+    }
+
+    problems.accept(
+        source
+            + " uses the NBT syntax of Minecraft 1.20.4 and older and was ignored. Use the"
+            + " [components] syntax instead, e.g. \""
+            + COMPONENTS_EXAMPLE
+            + "\".");
+    return null;
+  }
+
+  private static RewardEntry parseObject(JsonObject object, Consumer<String> problems) {
     String icon = JsonValues.getString(object, "icon", null);
     String name = JsonValues.getString(object, "name", null);
     RewardRarity rarity = RewardRarity.parse(JsonValues.getString(object, "rarity", null));
@@ -176,15 +241,31 @@ public final class RewardSyntax {
     }
 
     if (object.has("item")) {
-      RewardEntry base = parseShorthand(JsonValues.getString(object, "item", null));
+      RewardEntry base = parseShorthand(JsonValues.getString(object, "item", null), problems);
       if (base.type() != RewardType.ITEM) {
         return base;
       }
 
       int count = JsonValues.getInt(object, "count", base.count(), RewardSyntax::reject);
-      String nbt = object.has("nbt") ? nbtToString(object.get("nbt")) : base.nbt();
+      String components = base.components();
+      String legacyNbt = legacyNbtToString(object.get(LEGACY_NBT_FIELD));
+      if (legacyNbt != null) {
+        components =
+            convertLegacyNbt(
+                base.id(),
+                legacyNbt,
+                "Field \"" + LEGACY_NBT_FIELD + "\" " + legacyNbt + " of " + base.id(),
+                problems);
+      }
       return new RewardEntry(
-          RewardType.ITEM, base.id(), Math.max(1, count), nbt, List.of(), icon, name, rarity);
+          RewardType.ITEM,
+          base.id(),
+          Math.max(1, count),
+          components,
+          List.of(),
+          icon,
+          name,
+          rarity);
     }
 
     if (object.has("command") || object.has("commands")) {
@@ -271,11 +352,15 @@ public final class RewardSyntax {
     };
   }
 
-  private static String nbtToString(JsonElement nbtElement) {
-    if (nbtElement == null || nbtElement.isJsonNull()) {
+  private static String legacyNbtToString(JsonElement legacyNbtElement) {
+    if (legacyNbtElement == null || legacyNbtElement.isJsonNull()) {
       return null;
     }
 
-    return nbtElement.isJsonPrimitive() ? nbtElement.getAsString() : nbtElement.toString();
+    String legacyNbt =
+        legacyNbtElement.isJsonPrimitive()
+            ? legacyNbtElement.getAsString()
+            : legacyNbtElement.toString();
+    return legacyNbt.isBlank() ? null : legacyNbt;
   }
 }

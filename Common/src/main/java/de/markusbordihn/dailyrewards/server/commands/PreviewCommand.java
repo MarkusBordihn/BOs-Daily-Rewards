@@ -114,7 +114,8 @@ public class PreviewCommand extends Command {
       if (rewardDay.isEmpty()) {
         line.append(Component.literal("-").withStyle(ChatFormatting.DARK_GRAY));
       } else {
-        List<Component> names = RewardItems.describe(rewardDay.entries());
+        List<Component> names =
+            RewardItems.describe(rewardDay.entries(), context.registryAccess());
         for (int nameIndex = 0; nameIndex < names.size(); nameIndex++) {
           if (nameIndex > 0) {
             line.append(", ");

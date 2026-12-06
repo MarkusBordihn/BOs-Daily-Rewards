@@ -46,6 +46,7 @@ public class DailyRewards implements ModInitializer {
     Constants.IS_FABRIC = true;
 
     NetworkHandlerManager.registerHandler(new NetworkHandler());
+    NetworkHandler.registerNetworkPayloads();
     NetworkHandler.registerServerNetworkMessageHandler();
 
     log.info("{} Command register event ...", Constants.LOG_REGISTER_PREFIX);

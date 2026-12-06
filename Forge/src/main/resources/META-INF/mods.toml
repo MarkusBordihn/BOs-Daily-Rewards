@@ -1,5 +1,5 @@
 modLoader = "javafml"
-loaderVersion = "[47,)"
+loaderVersion = "[52,)"
 license = "MIT"
 issueTrackerURL = "https://github.com/MarkusBordihn/BOs-Daily-Rewards/issues"
 
@@ -16,13 +16,13 @@ description = '''Rewards your players for playing: monthly calendars, login stre
 [[dependencies.daily_rewards]]
 modId = "forge"
 mandatory = true
-versionRange = "[47,)"
+versionRange = "[52,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.daily_rewards]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[1.20.1,1.20.2)"
+versionRange = "[1.21.1,1.22)"
 ordering = "NONE"
 side = "BOTH"

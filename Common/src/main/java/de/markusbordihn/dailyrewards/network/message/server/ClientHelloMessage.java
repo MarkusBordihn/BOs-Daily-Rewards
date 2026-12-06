@@ -23,26 +23,38 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.NetworkMessages;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public record ClientHelloMessage(int protocol) implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID = new ResourceLocation(Constants.MOD_ID, "hello");
+  public static final ResourceLocation MESSAGE_ID =
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello");
+  public static final CustomPacketPayload.Type<ClientHelloMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, ClientHelloMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), ClientHelloMessage::create);
 
-  public static ClientHelloMessage create(FriendlyByteBuf buffer) {
+  public static ClientHelloMessage create(RegistryFriendlyByteBuf buffer) {
     return new ClientHelloMessage(buffer.readVarInt());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeVarInt(this.protocol);
   }
 
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<ClientHelloMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

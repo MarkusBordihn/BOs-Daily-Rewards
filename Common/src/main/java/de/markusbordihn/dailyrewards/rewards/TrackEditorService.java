@@ -42,6 +42,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -208,7 +209,8 @@ public class TrackEditorService {
     if (inventorySlot < 0 || inventorySlot >= Inventory.INVENTORY_SIZE) {
       return null;
     }
-    return RewardItems.fromItemStack(serverPlayer.getInventory().getItem(inventorySlot));
+    return RewardItems.fromItemStack(
+        serverPlayer.getInventory().getItem(inventorySlot), serverPlayer.registryAccess());
   }
 
   private static RewardEntry itemEntry(
@@ -327,21 +329,28 @@ public class TrackEditorService {
     payload.putBoolean("Enforced", TrackRegistry.isEnforced(track.id()));
     payload.putString("Source", TrackRegistry.getSource(track.id()));
     payload.putString("Revision", revision(track));
-    payload.put(NetworkMessages.KEY_TRACKS, createTrackList());
+    HolderLookup.Provider registries = serverPlayer.registryAccess();
+    payload.put(NetworkMessages.KEY_TRACKS, createTrackList(registries));
     payload.put(
         "Days",
         createDayList(
-            track, view.month(), firstDay, Math.min(dayCount, firstDay + DAYS_PER_PAGE)));
+            track,
+            view.month(),
+            firstDay,
+            Math.min(dayCount, firstDay + DAYS_PER_PAGE),
+            registries));
     NetworkHandlerManager.sendMessageToPlayer(new TrackEditorDataMessage(payload), serverPlayer);
   }
 
-  private static ListTag createTrackList() {
+  private static ListTag createTrackList(HolderLookup.Provider registries) {
     ListTag tracks = new ListTag();
     for (TrackDefinition track : TrackRegistry.getTracks()) {
       CompoundTag trackTag = new CompoundTag();
       trackTag.putString("Id", track.id());
-      trackTag.putString("Title", Component.Serializer.toJson(Messages.trackTitle(track)));
-      trackTag.put("Icon", ServerNetworkHandler.trackIcon(track).save(new CompoundTag()));
+      trackTag.putString(
+          "Title", Component.Serializer.toJson(Messages.trackTitle(track), registries));
+      trackTag.put(
+          "Icon", ServerNetworkHandler.trackIcon(track, registries).saveOptional(registries));
       trackTag.putBoolean("Enabled", track.enabled());
       trackTag.putBoolean("Enforced", TrackRegistry.isEnforced(track.id()));
       trackTag.putString("Type", track.type().id());
@@ -351,7 +360,11 @@ public class TrackEditorService {
   }
 
   private static ListTag createDayList(
-      TrackDefinition track, int month, int firstDay, int endDay) {
+      TrackDefinition track,
+      int month,
+      int firstDay,
+      int endDay,
+      HolderLookup.Provider registries) {
     List<RewardDay> base = TrackLogic.baseRewards(track, month);
     List<RewardDay> fillPreview =
         track.shuffle()
@@ -377,7 +390,7 @@ public class TrackEditorService {
       dayTag.putString("Source", source);
       ListTag entryList = new ListTag();
       for (RewardEntry entry : entries) {
-        entryList.add(createEntryTag(entry));
+        entryList.add(createEntryTag(entry, registries));
       }
       dayTag.put("Entries", entryList);
       days.add(dayTag);
@@ -385,13 +398,13 @@ public class TrackEditorService {
     return days;
   }
 
-  private static CompoundTag createEntryTag(RewardEntry entry) {
+  private static CompoundTag createEntryTag(RewardEntry entry, HolderLookup.Provider registries) {
     CompoundTag entryTag = new CompoundTag();
-    entryTag.put("Item", RewardItems.toDisplayStack(entry).save(new CompoundTag()));
+    entryTag.put("Item", RewardItems.toDisplayStack(entry, registries).saveOptional(registries));
     entryTag.putString("Type", entry.type().id());
     entryTag.putInt("Count", entry.count());
     entryTag.putString("Rarity", entry.rarity().id());
-    entryTag.put("Lines", ServerNetworkHandler.describe(List.of(entry)));
+    entryTag.put("Lines", ServerNetworkHandler.describe(List.of(entry), registries));
     return entryTag;
   }
 

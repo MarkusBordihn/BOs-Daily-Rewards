@@ -25,13 +25,28 @@ import net.minecraft.gametest.framework.GameTestHelper;
 public class RewardTests {
 
   @GameTest(template = "daily_rewards:gametest.3x3x3")
-  public void claimedItemKeepsNbtAndOnceTrackCompletes(GameTestHelper helper) {
-    RewardGameTests.claimedItemKeepsNbtAndOnceTrackCompletes(helper);
+  public void claimedItemKeepsComponentsAndOnceTrackCompletes(GameTestHelper helper) {
+    RewardGameTests.claimedItemKeepsComponentsAndOnceTrackCompletes(helper);
   }
 
   @GameTest(template = "daily_rewards:gametest.3x3x3")
   public void storedItemsAreUpgradedByDataFixer(GameTestHelper helper) {
     RewardGameTests.storedItemsAreUpgradedByDataFixer(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void legacyItemNbtIsConvertedAndReported(GameTestHelper helper) {
+    RewardGameTests.legacyItemNbtIsConvertedAndReported(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void presetItemComponentsAreValid(GameTestHelper helper) {
+    RewardGameTests.presetItemComponentsAreValid(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void wikiItemExamplesAreValid(GameTestHelper helper) {
+    RewardGameTests.wikiItemExamplesAreValid(helper);
   }
 
   @GameTest(template = "daily_rewards:gametest.3x3x3")
@@ -122,6 +137,11 @@ public class RewardTests {
   @GameTest(template = "daily_rewards:gametest.3x3x3")
   public void worldDataSurvivesSaveAndLoad(GameTestHelper helper) {
     RewardFlowGameTests.worldDataSurvivesSaveAndLoad(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void worldDataOfMinecraft1201IsUpgraded(GameTestHelper helper) {
+    RewardFlowGameTests.worldDataOfMinecraft1201IsUpgraded(helper);
   }
 
   @GameTest(template = "daily_rewards:gametest.3x3x3")

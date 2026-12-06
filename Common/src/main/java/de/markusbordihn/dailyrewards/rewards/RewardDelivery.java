@@ -24,6 +24,8 @@ import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -57,7 +59,7 @@ public class RewardDelivery {
   }
 
   private static RewardEntry giveItemReward(ServerPlayer serverPlayer, RewardEntry entry) {
-    ItemStack itemStack = RewardItems.toItemStack(entry);
+    ItemStack itemStack = RewardItems.toItemStack(entry, serverPlayer.registryAccess());
     if (itemStack.isEmpty()) {
       sendRewardNotAvailableMessage(serverPlayer, entry);
       // Keep the reward, it can be claimed when the item exists again.
@@ -82,7 +84,10 @@ public class RewardDelivery {
     LootTable lootTable =
         lootTableId == null
             ? LootTable.EMPTY
-            : serverPlayer.server.getLootData().getLootTable(lootTableId);
+            : serverPlayer
+                .server
+                .reloadableRegistries()
+                .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, lootTableId));
     if (lootTable == LootTable.EMPTY) {
       log.error("Unknown loot table {} for {}", entry.id(), serverPlayer.getGameProfile());
       sendRewardNotAvailableMessage(serverPlayer, entry);

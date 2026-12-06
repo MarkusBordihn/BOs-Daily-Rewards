@@ -64,6 +64,11 @@ public class ClientEventHandler {
     }
   }
 
+  @SubscribeEvent
+  public static void handleScreenRenderEvent(ScreenEvent.Render.Pre event) {
+    InventoryButton.updateAll(event.getScreen());
+  }
+
   @Mod.EventBusSubscriber(
       modid = Constants.MOD_ID,
       value = Dist.CLIENT,

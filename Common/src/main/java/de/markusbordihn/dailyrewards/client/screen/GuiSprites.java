@@ -27,30 +27,33 @@ import net.minecraft.resources.ResourceLocation;
 public class GuiSprites {
 
   public static final ResourceLocation WIDGETS =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/widgets.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/widgets.png");
   public static final ResourceLocation CALENDAR =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/calendar.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/calendar.png");
   public static final ResourceLocation STREAK =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/streak.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/streak.png");
   public static final ResourceLocation ADVENT =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/advent.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/advent.png");
   public static final ResourceLocation BANNER =
-      new ResourceLocation(Constants.MOD_ID, "textures/gui/banner.png");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner.png");
 
   public static final ResourceLocation CLASSIC_COMPACT =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/compact_screen.png");
+      ResourceLocation.fromNamespaceAndPath(
+          Constants.MOD_ID, "textures/container/compact_screen.png");
   public static final ResourceLocation CLASSIC_COMPACT_COMBINED =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/compact_screen_combined.png");
+      ResourceLocation.fromNamespaceAndPath(
+          Constants.MOD_ID, "textures/container/compact_screen_combined.png");
   public static final ResourceLocation CLASSIC_OVERVIEW =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/overview_screen.png");
+      ResourceLocation.fromNamespaceAndPath(
+          Constants.MOD_ID, "textures/container/overview_screen.png");
   public static final ResourceLocation CLASSIC_SPECIAL_OVERVIEW =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/special_overview_screen.png");
-  public static final ResourceLocation VANILLA_ADVANCEMENT_TABS =
-      new ResourceLocation("minecraft", "textures/gui/advancements/tabs.png");
+      ResourceLocation.fromNamespaceAndPath(
+          Constants.MOD_ID, "textures/container/special_overview_screen.png");
   public static final ResourceLocation CLASSIC_ICONS =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/icons.png");
+      ResourceLocation.fromNamespaceAndPath(
+          Constants.MOD_ID, "textures/container/icons.png");
   public static final ResourceLocation VANILLA_CHEST =
-      new ResourceLocation("minecraft", "textures/gui/container/generic_54.png");
+      ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/generic_54.png");
 
   public static final int CELL_Y = 0;
   public static final int CELL_WIDTH = 30;

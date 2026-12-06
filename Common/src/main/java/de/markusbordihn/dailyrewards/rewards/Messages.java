@@ -27,6 +27,7 @@ import de.markusbordihn.dailyrewards.rewards.RewardManager.GrantedReward;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -118,19 +119,20 @@ public class Messages {
         .withStyle(ChatFormatting.RED);
   }
 
-  public static MutableComponent rewardReady(Component playerName, GrantedReward grantedReward) {
+  public static MutableComponent rewardReady(
+      Component playerName, GrantedReward grantedReward, HolderLookup.Provider registries) {
     TrackLogic.GrantResult result = grantedReward.result();
     return translate(
         "rewarded_item",
         "Congratulations %1$s, your reward for day %3$s of %4$s is ready to claim: %2$s",
         playerName,
-        describeRewards(result.day()),
+        describeRewards(result.day(), registries),
         result.dayIndex() + 1,
         trackTitle(grantedReward.track()));
   }
 
   public static MutableComponent rewardsReadySummary(
-      Component playerName, List<GrantedReward> itemRewards) {
+      Component playerName, List<GrantedReward> itemRewards, HolderLookup.Provider registries) {
     MutableComponent details = Component.empty();
     for (int index = 0; index < itemRewards.size(); index++) {
       if (index > 0) {
@@ -143,7 +145,7 @@ public class Messages {
               "Day %1$s of %2$s: %3$s",
               result.dayIndex() + 1,
               trackTitle(itemRewards.get(index).track()),
-              describeRewards(result.day())));
+              describeRewards(result.day(), registries)));
     }
     return translate(
             "rewarded_items",
@@ -154,8 +156,9 @@ public class Messages {
             style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, details)));
   }
 
-  private static MutableComponent describeRewards(RewardDay day) {
-    List<Component> names = RewardItems.describe(day.claimableEntries());
+  private static MutableComponent describeRewards(
+      RewardDay day, HolderLookup.Provider registries) {
+    List<Component> names = RewardItems.describe(day.claimableEntries(), registries);
     MutableComponent rewardNames = Component.empty();
     for (int index = 0; index < names.size(); index++) {
       if (index > 0) {

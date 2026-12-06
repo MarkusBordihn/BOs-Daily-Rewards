@@ -23,7 +23,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import java.util.Optional;
 
-public record StoredItem(String id, int count, String snbt) {
+public record StoredItem(String id, int count, String components) {
 
   // Without Minecraft classes, so storage round trips can be tested without a game.
   public static final Codec<StoredItem> PLAIN_CODEC =
@@ -32,10 +32,12 @@ public record StoredItem(String id, int count, String snbt) {
               instance
                   .group(
                       Codec.STRING.fieldOf("id").forGetter(StoredItem::id),
-                      Codec.INT.optionalFieldOf("Count", 1).forGetter(StoredItem::count),
+                      Codec.INT.optionalFieldOf("count", 1).forGetter(StoredItem::count),
                       Codec.STRING
-                          .optionalFieldOf("tag")
-                          .forGetter(item -> Optional.ofNullable(item.snbt())))
+                          .optionalFieldOf("components")
+                          .forGetter(item -> Optional.ofNullable(item.components())))
                   .apply(
-                      instance, (id, count, tag) -> new StoredItem(id, count, tag.orElse(null))));
+                      instance,
+                      (id, count, components) ->
+                          new StoredItem(id, count, components.orElse(null))));
 }

@@ -78,14 +78,14 @@ public record TrackDefinition(
   public static TrackDefinition parse(String id, JsonObject json, List<String> problems) {
     return codec(RewardFormat.FILE, problems::add)
         .parse(JsonOps.INSTANCE, json)
-        .getOrThrow(false, error -> {})
+        .getOrThrow()
         .withId(id);
   }
 
   public JsonObject toJson() {
     return codec(RewardFormat.FILE, problem -> {})
         .encodeStart(JsonOps.INSTANCE, this)
-        .getOrThrow(false, error -> {})
+        .getOrThrow()
         .getAsJsonObject();
   }
 

@@ -22,7 +22,9 @@ package de.markusbordihn.dailyrewards.network.message.server;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -30,14 +32,18 @@ public record SetTrackEnabledMessage(String trackId, boolean enabled, String rev
     implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "set_track_enabled");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "set_track_enabled");
+  public static final CustomPacketPayload.Type<SetTrackEnabledMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, SetTrackEnabledMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), SetTrackEnabledMessage::create);
 
-  public static SetTrackEnabledMessage create(FriendlyByteBuf buffer) {
+  public static SetTrackEnabledMessage create(RegistryFriendlyByteBuf buffer) {
     return new SetTrackEnabledMessage(buffer.readUtf(), buffer.readBoolean(), buffer.readUtf());
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {
+  public void write(RegistryFriendlyByteBuf buffer) {
     buffer.writeUtf(this.trackId);
     buffer.writeBoolean(this.enabled);
     buffer.writeUtf(this.revision);
@@ -46,6 +52,11 @@ public record SetTrackEnabledMessage(String trackId, boolean enabled, String rev
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<SetTrackEnabledMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

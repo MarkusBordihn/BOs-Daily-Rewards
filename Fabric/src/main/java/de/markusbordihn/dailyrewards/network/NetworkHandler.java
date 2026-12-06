@@ -34,6 +34,7 @@ import de.markusbordihn.dailyrewards.network.message.server.SetTrackEnabledMessa
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.ResourceLocation;
@@ -41,100 +42,89 @@ import net.minecraft.server.level.ServerPlayer;
 
 public class NetworkHandler implements NetworkHandlerInterface {
 
+  public static void registerNetworkPayloads() {
+    PayloadTypeRegistry.playC2S()
+        .register(ClientHelloMessage.PAYLOAD_TYPE, ClientHelloMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(CloseRewardScreenMessage.PAYLOAD_TYPE, CloseRewardScreenMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(ClaimRewardMessage.PAYLOAD_TYPE, ClaimRewardMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(OpenRewardScreenMessage.PAYLOAD_TYPE, OpenRewardScreenMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(OpenTrackEditorMessage.PAYLOAD_TYPE, OpenTrackEditorMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(EditTrackDayMessage.PAYLOAD_TYPE, EditTrackDayMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(SetTrackEnabledMessage.PAYLOAD_TYPE, SetTrackEnabledMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playC2S()
+        .register(CloseTrackEditorMessage.PAYLOAD_TYPE, CloseTrackEditorMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playS2C()
+        .register(RewardDataMessage.PAYLOAD_TYPE, RewardDataMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playS2C()
+        .register(RewardToastMessage.PAYLOAD_TYPE, RewardToastMessage.STREAM_CODEC);
+    PayloadTypeRegistry.playS2C()
+        .register(TrackEditorDataMessage.PAYLOAD_TYPE, TrackEditorDataMessage.STREAM_CODEC);
+  }
+
   public static void registerServerNetworkMessageHandler() {
     ServerPlayNetworking.registerGlobalReceiver(
-        ClientHelloMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          ClientHelloMessage message = ClientHelloMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        ClientHelloMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        CloseRewardScreenMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          CloseRewardScreenMessage message = CloseRewardScreenMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        CloseRewardScreenMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        ClaimRewardMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          ClaimRewardMessage message = ClaimRewardMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        ClaimRewardMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        OpenRewardScreenMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          OpenRewardScreenMessage message = OpenRewardScreenMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        OpenRewardScreenMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        OpenTrackEditorMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          OpenTrackEditorMessage message = OpenTrackEditorMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        OpenTrackEditorMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        EditTrackDayMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          EditTrackDayMessage message = EditTrackDayMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        EditTrackDayMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        SetTrackEnabledMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          SetTrackEnabledMessage message = SetTrackEnabledMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        SetTrackEnabledMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
 
     ServerPlayNetworking.registerGlobalReceiver(
-        CloseTrackEditorMessage.MESSAGE_ID,
-        (server, serverPlayer, handler, buffer, responseSender) -> {
-          CloseTrackEditorMessage message = CloseTrackEditorMessage.create(buffer);
-          server.execute(() -> message.handleServer(serverPlayer));
-        });
+        CloseTrackEditorMessage.PAYLOAD_TYPE,
+        (message, context) -> message.handleServer(context.player()));
   }
 
   @Environment(EnvType.CLIENT)
   public static void registerClientNetworkMessageHandler() {
     ClientPlayNetworking.registerGlobalReceiver(
-        RewardDataMessage.MESSAGE_ID,
-        (client, handler, buffer, responseSender) -> {
-          RewardDataMessage message = RewardDataMessage.create(buffer);
-          client.execute(message::handleClient);
-        });
+        RewardDataMessage.PAYLOAD_TYPE, (message, context) -> message.handleClient());
 
     ClientPlayNetworking.registerGlobalReceiver(
-        RewardToastMessage.MESSAGE_ID,
-        (client, handler, buffer, responseSender) -> {
-          RewardToastMessage message = RewardToastMessage.create(buffer);
-          client.execute(message::handleClient);
-        });
+        RewardToastMessage.PAYLOAD_TYPE, (message, context) -> message.handleClient());
 
     ClientPlayNetworking.registerGlobalReceiver(
-        TrackEditorDataMessage.MESSAGE_ID,
-        (client, handler, buffer, responseSender) -> {
-          TrackEditorDataMessage message = TrackEditorDataMessage.create(buffer);
-          client.execute(message::handleClient);
-        });
+        TrackEditorDataMessage.PAYLOAD_TYPE, (message, context) -> message.handleClient());
   }
 
   @Override
   public void sendToPlayer(NetworkMessageRecord message, ServerPlayer serverPlayer) {
     // Players without the mod (e.g. vanilla clients) do not know the channel.
-    if (ServerPlayNetworking.canSend(serverPlayer, message.id())) {
-      ServerPlayNetworking.send(serverPlayer, message.id(), message.payload());
+    if (ServerPlayNetworking.canSend(serverPlayer, message.type())) {
+      ServerPlayNetworking.send(serverPlayer, message);
     }
   }
 
   @Override
   public void sendToServer(NetworkMessageRecord message) {
     if (this.canSendToServer(message.id())) {
-      ClientPlayNetworking.send(message.id(), message.payload());
+      ClientPlayNetworking.send(message);
     }
   }
 

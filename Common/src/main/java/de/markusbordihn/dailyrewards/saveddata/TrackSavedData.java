@@ -26,6 +26,7 @@ import de.markusbordihn.dailyrewards.data.track.TrackStore;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
@@ -49,13 +50,14 @@ public class TrackSavedData extends SavedData {
   }
 
   public static TrackSavedData get(MinecraftServer server) {
-    return server
-        .overworld()
-        .getDataStorage()
-        .computeIfAbsent(TrackSavedData::load, TrackSavedData::new, FILE_ID);
+    return server.overworld().getDataStorage().computeIfAbsent(factory(), FILE_ID);
   }
 
-  public static TrackSavedData load(CompoundTag compoundTag) {
+  public static SavedData.Factory<TrackSavedData> factory() {
+    return new SavedData.Factory<>(TrackSavedData::new, TrackSavedData::load, null);
+  }
+
+  public static TrackSavedData load(CompoundTag compoundTag, HolderLookup.Provider registries) {
     TrackSavedData data =
         new TrackSavedData(
             TrackStore.codec(ItemStorage.codecFor(compoundTag))
@@ -69,7 +71,7 @@ public class TrackSavedData extends SavedData {
   }
 
   @Override
-  public CompoundTag save(CompoundTag compoundTag) {
+  public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider registries) {
     TrackStore.codec(ItemStorage.currentCodec())
         .encodeStart(NbtOps.INSTANCE, this.store)
         .resultOrPartial(error -> log.error("Unable to save {}: {}", FILE_ID, error))

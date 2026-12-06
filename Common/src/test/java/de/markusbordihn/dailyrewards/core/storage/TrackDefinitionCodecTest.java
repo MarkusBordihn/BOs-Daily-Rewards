@@ -129,7 +129,7 @@ class TrackDefinitionCodecTest {
  "cycle_length": 12, "hide_completed": false, "banner": "myserver:winter/top",
  "days": [
    "minecraft:bread*8",
-   {"item": "minecraft:diamond_sword", "nbt": "{Damage:3,display:{Name:'{\\"text\\":\\"Frost\\"}'}}", "rarity": "epic"},
+   {"item": "minecraft:diamond_sword[minecraft:damage=3,minecraft:custom_name='{\\"text\\":\\"Frost\\"}']", "rarity": "epic"},
    ["minecraft:apple", {"xp": 50}],
    {"commands": ["give %player% minecraft:emerald 5", "say hi"], "icon": "emerald", "name": "Emeralds"},
    {"loot_table": "chests/simple_dungeon"},
@@ -239,13 +239,13 @@ class TrackDefinitionCodecTest {
 
   @Test
   void itemsUseTheItemStackLayout() {
-    RewardEntry sword = RewardEntry.item("minecraft:diamond_sword", 2, "{Damage:3}");
+    RewardEntry sword = RewardEntry.item("minecraft:diamond_sword", 2, "[minecraft:damage=3]");
     JsonObject json = encode(ENTRY_CODEC, sword).getAsJsonObject();
     assertEquals("item", json.get("Type").getAsString());
     JsonObject item = json.getAsJsonObject("Item");
     assertEquals("minecraft:diamond_sword", item.get("id").getAsString());
-    assertEquals(2, item.get("Count").getAsInt());
-    assertEquals("{Damage:3}", item.get("tag").getAsString());
+    assertEquals(2, item.get("count").getAsInt());
+    assertEquals("[minecraft:damage=3]", item.get("components").getAsString());
     assertFalse(json.has("Amount"), "only fields of the reward type are written");
     assertEquals(sword, decode(ENTRY_CODEC, json));
   }
@@ -276,7 +276,8 @@ class TrackDefinitionCodecTest {
     TrackDefinition track =
         parse(
             "streak",
-            "{\"type\":\"streak\",\"days\":[\"minecraft:apple{a:1b}*5\",\"xp\"],\"auto_reward\":false}");
+            "{\"type\":\"streak\",\"days\":[\"minecraft:apple[minecraft:custom_data={a:1b}]*5\","
+                + "\"xp\"],\"auto_reward\":false}");
     LocalDate date = LocalDate.of(2026, 3, 1);
     TrackState state =
         TrackLogic.grant(track, TrackState.EMPTY, date, TrackLogic.plan(track, date, 0)).state();

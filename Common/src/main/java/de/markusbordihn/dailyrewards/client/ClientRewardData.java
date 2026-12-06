@@ -28,6 +28,10 @@ import de.markusbordihn.dailyrewards.data.track.TrackType;
 import de.markusbordihn.dailyrewards.network.NetworkMessages;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -67,13 +71,22 @@ public class ClientRewardData {
     return new ClientRewardData(payload);
   }
 
+  static HolderLookup.Provider registries() {
+    ClientPacketListener connection = Minecraft.getInstance().getConnection();
+    return connection == null ? RegistryAccess.EMPTY : connection.registryAccess();
+  }
+
+  static ItemStack parseItemStack(CompoundTag tag) {
+    return ItemStack.parseOptional(registries(), tag);
+  }
+
   public static Component parseComponent(String json) {
     if (json == null || json.isEmpty()) {
       return Component.empty();
     }
 
     try {
-      Component component = Component.Serializer.fromJson(json);
+      Component component = Component.Serializer.fromJson(json, registries());
       return component == null ? Component.empty() : component;
     } catch (RuntimeException exception) {
       return Component.literal(json);
@@ -161,7 +174,7 @@ public class ClientRewardData {
       this(
           tag.getString("Id"),
           parseComponent(tag.getString("Title")),
-          ItemStack.of(tag.getCompound("Icon")),
+          parseItemStack(tag.getCompound("Icon")),
           TrackType.parse(tag.getString("Type"), TrackType.MONTHLY),
           ScreenStyle.parse(tag.getString("Style"), ScreenStyle.CALENDAR),
           tag.getString("Banner"),
@@ -234,7 +247,7 @@ public class ClientRewardData {
       this(
           index,
           DayState.parse(tag.getString("State")),
-          tag.contains("Item") ? ItemStack.of(tag.getCompound("Item")) : ItemStack.EMPTY,
+          tag.contains("Item") ? parseItemStack(tag.getCompound("Item")) : ItemStack.EMPTY,
           parseLines(tag.getList("Lines", Tag.TAG_STRING)),
           RewardRarity.parse(tag.getString("Rarity")),
           tag.getInt("Milestone"),
@@ -265,7 +278,7 @@ public class ClientRewardData {
           tag.getString("Track"),
           tag.getString("Period"),
           tag.getInt("Day"),
-          ItemStack.of(tag.getCompound("Item")),
+          parseItemStack(tag.getCompound("Item")),
           parseLines(tag.getList("Lines", Tag.TAG_STRING)));
     }
   }

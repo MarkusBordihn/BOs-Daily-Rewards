@@ -297,8 +297,9 @@ public abstract class RewardScreen extends Screen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    this.renderBackground(guiGraphics);
+  public void renderBackground(
+      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
     RenderSystem.enableBlend();
     this.renderTabs(guiGraphics, false);
     this.renderHeaderBanner(guiGraphics);
@@ -307,6 +308,10 @@ public abstract class RewardScreen extends Screen {
     this.renderTitle(guiGraphics);
     this.renderDays(guiGraphics, mouseX, mouseY, partialTick);
     this.renderTimer(guiGraphics);
+  }
+
+  @Override
+  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     super.render(guiGraphics, mouseX, mouseY, partialTick);
     if (this.styleButton != null && this.styleButton.visible) {
       GuiSprites.switchIcon(

@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
@@ -53,13 +54,14 @@ public class RewardSavedData extends SavedData {
   }
 
   public static RewardSavedData get(MinecraftServer server) {
-    return server
-        .overworld()
-        .getDataStorage()
-        .computeIfAbsent(RewardSavedData::load, RewardSavedData::new, FILE_ID);
+    return server.overworld().getDataStorage().computeIfAbsent(factory(), FILE_ID);
   }
 
-  public static RewardSavedData load(CompoundTag compoundTag) {
+  public static SavedData.Factory<RewardSavedData> factory() {
+    return new SavedData.Factory<>(RewardSavedData::new, RewardSavedData::load, null);
+  }
+
+  public static RewardSavedData load(CompoundTag compoundTag, HolderLookup.Provider registries) {
     RewardSavedData data =
         new RewardSavedData(
             PlayerRewards.codec(ItemStorage.codecFor(compoundTag))
@@ -74,7 +76,7 @@ public class RewardSavedData extends SavedData {
   }
 
   @Override
-  public CompoundTag save(CompoundTag compoundTag) {
+  public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider registries) {
     PlayerRewards.codec(ItemStorage.currentCodec())
         .encodeStart(NbtOps.INSTANCE, new PlayerRewards(this.profiles, this.legacyMigrated))
         .resultOrPartial(error -> log.error("Unable to save {}: {}", FILE_ID, error))

@@ -24,25 +24,36 @@ import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import de.markusbordihn.dailyrewards.rewards.Messages;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 public record OpenRewardScreenMessage() implements NetworkMessageRecord {
 
   public static final ResourceLocation MESSAGE_ID =
-      new ResourceLocation(Constants.MOD_ID, "open_screen");
+      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "open_screen");
+  public static final CustomPacketPayload.Type<OpenRewardScreenMessage> PAYLOAD_TYPE =
+      new Type<>(MESSAGE_ID);
+  public static final StreamCodec<RegistryFriendlyByteBuf, OpenRewardScreenMessage> STREAM_CODEC =
+      StreamCodec.of((buffer, message) -> message.write(buffer), OpenRewardScreenMessage::create);
 
-  public static OpenRewardScreenMessage create(FriendlyByteBuf buffer) {
+  public static OpenRewardScreenMessage create(RegistryFriendlyByteBuf buffer) {
     return new OpenRewardScreenMessage();
   }
 
   @Override
-  public void write(FriendlyByteBuf buffer) {}
+  public void write(RegistryFriendlyByteBuf buffer) {}
 
   @Override
   public ResourceLocation id() {
     return MESSAGE_ID;
+  }
+
+  @Override
+  public Type<OpenRewardScreenMessage> type() {
+    return PAYLOAD_TYPE;
   }
 
   @Override

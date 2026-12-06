@@ -24,13 +24,11 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.fml.ModList;
 import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 @GameTestHolder(Constants.MOD_ID)
-@PrefixGameTestTemplate(false)
 public class SmokeTest {
 
-  @GameTest(template = "gametest.3x3x3")
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
   public void modIsLoaded(GameTestHelper helper) {
     helper.assertTrue(
         ModList.get().isLoaded(Constants.MOD_ID), Constants.MOD_ID + " is not loaded");

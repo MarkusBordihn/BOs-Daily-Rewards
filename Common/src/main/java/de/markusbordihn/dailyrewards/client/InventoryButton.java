@@ -25,6 +25,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -72,13 +73,19 @@ public class InventoryButton extends Button {
         Math.max(0, Math.min(y, this.screen.height - SIZE)));
   }
 
-  @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+  public static void updateAll(Screen screen) {
+    for (GuiEventListener child : screen.children()) {
+      if (child instanceof InventoryButton inventoryButton) {
+        inventoryButton.update();
+      }
+    }
+  }
+
+  private void update() {
     this.visible =
         !(this.screen instanceof CreativeModeInventoryScreen creativeScreen)
             || creativeScreen.isInventoryOpen();
     this.updatePosition();
-    super.render(guiGraphics, mouseX, mouseY, partialTick);
   }
 
   @Override

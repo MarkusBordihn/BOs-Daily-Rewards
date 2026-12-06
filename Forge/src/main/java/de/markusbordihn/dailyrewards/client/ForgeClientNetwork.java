@@ -23,6 +23,7 @@ import de.markusbordihn.dailyrewards.network.NetworkHandler;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraftforge.network.PacketDistributor;
 
 public class ForgeClientNetwork {
 
@@ -35,7 +36,7 @@ public class ForgeClientNetwork {
 
   public static void sendToServer(NetworkMessageRecord message) {
     if (isServerPresent()) {
-      NetworkHandler.INSTANCE.sendToServer(message);
+      NetworkHandler.INSTANCE.send(message, PacketDistributor.SERVER.noArg());
     }
   }
 }

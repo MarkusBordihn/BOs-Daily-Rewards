@@ -97,7 +97,7 @@ public record TrackEditorData(
       return new TrackInfo(
           tag.getString("Id"),
           ClientRewardData.parseComponent(tag.getString("Title")),
-          ItemStack.of(tag.getCompound("Icon")),
+          ClientRewardData.parseItemStack(tag.getCompound("Icon")),
           tag.getBoolean("Enabled"),
           tag.getBoolean("Enforced"),
           TrackType.parse(tag.getString("Type"), TrackType.MONTHLY));
@@ -129,7 +129,7 @@ public record TrackEditorData(
 
     static EditorEntry parse(CompoundTag tag) {
       return new EditorEntry(
-          ItemStack.of(tag.getCompound("Item")),
+          ClientRewardData.parseItemStack(tag.getCompound("Item")),
           RewardType.parse(tag.getString("Type")),
           tag.getInt("Count"),
           RewardRarity.parse(tag.getString("Rarity")),
