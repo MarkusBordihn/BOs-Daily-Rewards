@@ -50,6 +50,7 @@ class InventoryButtonClientTest extends ClientTestBase {
 
       client.click(By.tooltipTranslationKey(INVENTORY_BUTTON_TOOLTIP_KEY));
       awaitRewardScreen();
+      awaitClaimableReward();
       client.saveScreenshot("inventory/reward_screen_from_inventory");
     }
   }

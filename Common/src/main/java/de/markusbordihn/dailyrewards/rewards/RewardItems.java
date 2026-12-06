@@ -36,7 +36,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -50,7 +50,7 @@ public class RewardItems {
   private RewardItems() {}
 
   public static Optional<Item> getItem(String id) {
-    ResourceLocation location = ResourceLocation.tryParse(id == null ? "" : id);
+    Identifier location = Identifier.tryParse(id == null ? "" : id);
     if (location == null) {
       return Optional.empty();
     }

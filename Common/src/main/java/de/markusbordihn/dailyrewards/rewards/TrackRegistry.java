@@ -55,7 +55,7 @@ import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.packs.resources.Resource;
 import org.apache.logging.log4j.LogManager;
@@ -300,11 +300,11 @@ public class TrackRegistry {
   private static void loadDataPackTemplates(
       MinecraftServer server, Map<String, Template> templates) {
     try {
-      Map<ResourceLocation, Resource> resources =
+      Map<Identifier, Resource> resources =
           server
               .getResourceManager()
               .listResources(DATA_PACK_PATH, location -> location.getPath().endsWith(".json"));
-      for (Map.Entry<ResourceLocation, Resource> entry : resources.entrySet()) {
+      for (Map.Entry<Identifier, Resource> entry : resources.entrySet()) {
         String path = entry.getKey().getPath();
         String id = path.substring(DATA_PACK_PATH.length() + 1, path.length() - ".json".length());
         try (Reader reader = entry.getValue().openAsReader()) {

@@ -54,11 +54,11 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -283,16 +283,16 @@ public class RewardFlowGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
-      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData, server.registryAccess());
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
+      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
 
       DimensionDataStorage reloaded =
           new DimensionDataStorage(
-              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess());
+              dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
-          reloaded.computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID);
+          reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
-          reloaded.computeIfAbsent(TrackSavedData.factory(), TrackSavedData.FILE_ID);
+          reloaded.computeIfAbsent(TrackSavedData.TYPE);
 
       helper.assertTrue(loadedRewards != rewardData, "Player data was not read from disk");
       helper.assertTrue(
@@ -303,7 +303,8 @@ public class RewardFlowGameTests {
           loadedTracks.tracks().equals(trackData.tracks()),
           "Stored track changed: " + loadedTracks.tracks().get(track.id()));
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to prepare the data folder: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
       deleteFolder(dataFolder);
     }
@@ -311,7 +312,6 @@ public class RewardFlowGameTests {
   }
 
   public static void worldDataOfMinecraft1201IsUpgraded(GameTestHelper helper) {
-    HolderLookup.Provider registries = helper.getLevel().registryAccess();
     TrackDefinition track = parseSavedTrack(helper);
     TrackState progress = grantTwoDays(helper, track);
     UUID uuid = UUID.randomUUID();
@@ -322,15 +322,15 @@ public class RewardFlowGameTests {
     trackData.put(track.id(), new StoredTrack(track, "template-hash"));
 
     CompoundTag legacyRewards =
-        toMinecraft1201Layout(rewardData.save(new CompoundTag(), registries));
-    CompoundTag legacyTracks = toMinecraft1201Layout(trackData.save(new CompoundTag(), registries));
+        toMinecraft1201Layout(rewardData.save(new CompoundTag()));
+    CompoundTag legacyTracks = toMinecraft1201Layout(trackData.save(new CompoundTag()));
     helper.assertTrue(
         legacyRewards.toString().contains("tag:{Damage:7}")
             && legacyTracks.toString().contains("tag:{Damage:7}"),
         "The test data does not use the 1.20.1 item layout: " + legacyRewards);
 
-    RewardSavedData loadedRewards = RewardSavedData.load(legacyRewards, registries);
-    TrackSavedData loadedTracks = TrackSavedData.load(legacyTracks, registries);
+    RewardSavedData loadedRewards = RewardSavedData.load(legacyRewards);
+    TrackSavedData loadedTracks = TrackSavedData.load(legacyTracks);
     helper.assertTrue(
         loadedRewards.profiles().equals(rewardData.profiles()),
         "1.20.1 player data changed: " + loadedRewards.profiles().get(uuid));
@@ -341,6 +341,115 @@ public class RewardFlowGameTests {
         loadedRewards.isDirty() && loadedTracks.isDirty(),
         "Upgraded 1.20.1 data is not saved in the new layout");
     helper.succeed();
+  }
+
+  public static void worldDataOfMinecraft1211IsUpgraded(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_saved_1211",
+            "{\"type\":\"streak\",\"title\":\"Saved 1.21.1\",\"days\":["
+                + "\"diamond_sword[minecraft:enchantments={\\\"minecraft:sharpness\\\":2}]\","
+                + "\"leather_boots[minecraft:dyed_color=11546150]\"]}");
+    LocalDate firstDay = LocalDate.of(2030, 5, 1);
+    List<RewardDay> plan = TrackLogic.plan(track, firstDay, 0L);
+    TrackState firstState = TrackLogic.grant(track, TrackState.EMPTY, firstDay, plan).state();
+    TrackState progress = TrackLogic.grant(track, firstState, firstDay.plusDays(1), plan).state();
+    UUID uuid = UUID.randomUUID();
+    RewardSavedData rewardData = new RewardSavedData();
+    rewardData.update(
+        uuid, profile -> profile.withName("Kaworru").withTrack(track.id(), progress));
+    TrackSavedData trackData = new TrackSavedData();
+    trackData.put(track.id(), new StoredTrack(track, "template-hash"));
+    RewardSavedData expectedRewards = RewardSavedData.load(rewardData.save(new CompoundTag()));
+    TrackSavedData expectedTracks = TrackSavedData.load(trackData.save(new CompoundTag()));
+
+    CompoundTag oldRewards = toMinecraft1211Layout(rewardData.save(new CompoundTag()));
+    CompoundTag oldTracks = toMinecraft1211Layout(trackData.save(new CompoundTag()));
+    helper.assertTrue(
+        oldTracks.toString().contains("levels:{\"minecraft:sharpness\":2}")
+            && oldTracks.toString().contains("rgb:11546150")
+            && oldRewards.toString().contains("levels:{\"minecraft:sharpness\":2}"),
+        "The test data does not use the 1.21.1 component layout: " + oldTracks);
+
+    Path dataFolder = null;
+    try {
+      dataFolder = Files.createTempDirectory("daily_rewards_saved_data_1211");
+      writeMinecraft1211SavedData(dataFolder, RewardSavedData.FILE_ID, oldRewards);
+      writeMinecraft1211SavedData(dataFolder, TrackSavedData.FILE_ID, oldTracks);
+
+      DimensionDataStorage reloaded =
+          new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
+      RewardSavedData loadedRewards = reloaded.computeIfAbsent(RewardSavedData.TYPE);
+      TrackSavedData loadedTracks = reloaded.computeIfAbsent(TrackSavedData.TYPE);
+
+      helper.assertTrue(
+          loadedRewards.profiles().equals(expectedRewards.profiles()),
+          "1.21.1 player data changed: " + loadedRewards.profiles().get(uuid));
+      helper.assertTrue(
+          loadedTracks.tracks().equals(expectedTracks.tracks()),
+          "1.21.1 track copy changed: " + loadedTracks.tracks().get(track.id()));
+      helper.assertTrue(
+          loadedRewards.isDirty() && loadedTracks.isDirty(),
+          "Upgraded 1.21.1 data is not saved in the new layout");
+    } catch (IOException exception) {
+      throw new GameTestAssertException(
+          Component.literal("Unable to prepare the data folder: " + exception), 0);
+    } finally {
+      deleteFolder(dataFolder);
+    }
+    helper.succeed();
+  }
+
+  private static CompoundTag toMinecraft1211Layout(CompoundTag savedDataTag) {
+    CompoundTag oldTag = (CompoundTag) toMinecraft1211ComponentLayout(savedDataTag.copy());
+    oldTag.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, ItemStorage.MINECRAFT_1_21_1_DATA_VERSION);
+    return oldTag;
+  }
+
+  private static Tag toMinecraft1211ComponentLayout(Tag tag) {
+    if (tag instanceof ListTag listTag) {
+      for (int index = 0; index < listTag.size(); index++) {
+        listTag.set(index, toMinecraft1211ComponentLayout(listTag.get(index)));
+      }
+      return listTag;
+    }
+    if (!(tag instanceof CompoundTag compoundTag)) {
+      return tag;
+    }
+
+    for (String key : new ArrayList<>(compoundTag.keySet())) {
+      if (key.equals("components") && compoundTag.get(key) instanceof CompoundTag components) {
+        components
+            .getCompound("minecraft:enchantments")
+            .ifPresent(
+                levels -> {
+                  CompoundTag enchantments = new CompoundTag();
+                  enchantments.put("levels", levels);
+                  components.put("minecraft:enchantments", enchantments);
+                });
+        components
+            .getInt("minecraft:dyed_color")
+            .ifPresent(
+                color -> {
+                  CompoundTag dyedColor = new CompoundTag();
+                  dyedColor.putInt("rgb", color);
+                  components.put("minecraft:dyed_color", dyedColor);
+                });
+      } else {
+        compoundTag.put(key, toMinecraft1211ComponentLayout(compoundTag.get(key)));
+      }
+    }
+    return compoundTag;
+  }
+
+  private static void writeMinecraft1211SavedData(
+      Path dataFolder, String fileId, CompoundTag savedDataTag) throws IOException {
+    CompoundTag fileTag = new CompoundTag();
+    fileTag.put("data", savedDataTag);
+    fileTag.putInt("DataVersion", ItemStorage.MINECRAFT_1_21_1_DATA_VERSION);
+    NbtIo.writeCompressed(fileTag, dataFolder.resolve(fileId + ".dat"));
   }
 
   private static CompoundTag toMinecraft1201Layout(CompoundTag savedDataTag) {
@@ -360,19 +469,19 @@ public class RewardFlowGameTests {
       return tag;
     }
 
-    if (compoundTag.contains("id", Tag.TAG_STRING) && compoundTag.contains("count", Tag.TAG_INT)) {
+    if (compoundTag.getString("id").isPresent() && compoundTag.getInt("count").isPresent()) {
       CompoundTag legacyItem = new CompoundTag();
-      legacyItem.putString("id", compoundTag.getString("id"));
-      legacyItem.putInt("Count", compoundTag.getInt("count"));
-      CompoundTag components = compoundTag.getCompound("components");
-      if (components.contains("minecraft:damage", Tag.TAG_INT)) {
+      legacyItem.putString("id", compoundTag.getStringOr("id", ""));
+      legacyItem.putInt("Count", compoundTag.getIntOr("count", 0));
+      CompoundTag components = compoundTag.getCompoundOrEmpty("components");
+      if (components.getInt("minecraft:damage").isPresent()) {
         CompoundTag itemTag = new CompoundTag();
-        itemTag.putInt("Damage", components.getInt("minecraft:damage"));
+        itemTag.putInt("Damage", components.getIntOr("minecraft:damage", 0));
         legacyItem.put("tag", itemTag);
       }
       return legacyItem;
     }
-    for (String key : new ArrayList<>(compoundTag.getAllKeys())) {
+    for (String key : new ArrayList<>(compoundTag.keySet())) {
       compoundTag.put(key, toMinecraft1201ItemLayout(compoundTag.get(key)));
     }
     return compoundTag;
@@ -440,7 +549,8 @@ public class RewardFlowGameTests {
               && feedback.stream().noneMatch(message -> message.contains("No track file found")),
           "import did not name the parse problem of the existing file: " + feedback);
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to write " + file + ": " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to write " + file + ": " + exception), 0);
     } finally {
       try {
         Files.deleteIfExists(file);
@@ -550,7 +660,8 @@ public class RewardFlowGameTests {
       players.setAccessible(true);
       return (List<ServerPlayer>) players.get(server.getPlayerList());
     } catch (ReflectiveOperationException exception) {
-      throw new GameTestAssertException("Unable to access the player list: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to access the player list: " + exception), 0);
     }
   }
 
@@ -603,7 +714,8 @@ public class RewardFlowGameTests {
           .getDispatcher()
           .execute(Constants.MOD_COMMAND + " " + command, source);
     } catch (CommandSyntaxException exception) {
-      throw new GameTestAssertException("Command " + command + " was rejected: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Command " + command + " was rejected: " + exception), 0);
     }
   }
 }

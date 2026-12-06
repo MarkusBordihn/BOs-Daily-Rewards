@@ -20,7 +20,7 @@
 package de.markusbordihn.dailyrewards.network;
 
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 public interface NetworkHandlerInterface {
@@ -29,5 +29,5 @@ public interface NetworkHandlerInterface {
 
   void sendToServer(NetworkMessageRecord networkMessageRecord);
 
-  boolean canSendToServer(ResourceLocation messageId);
+  boolean canSendToServer(Identifier messageId);
 }

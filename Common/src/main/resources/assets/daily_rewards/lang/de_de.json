@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "Du darfst keine Belohnungs-Tracks bearbeiten.",
   "text.daily_rewards.inventory_button": "Daily Rewards",
   "key.daily_rewards.open": "Daily Rewards öffnen",
-  "key.categories.daily_rewards": "Daily Rewards"
+  "key.category.daily_rewards.general": "Daily Rewards"
 }

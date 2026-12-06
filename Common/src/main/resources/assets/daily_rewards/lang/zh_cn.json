@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "你没有编辑奖励轨道的权限。",
   "text.daily_rewards.inventory_button": "每日奖励",
   "key.daily_rewards.open": "打开每日奖励",
-  "key.categories.daily_rewards": "每日奖励"
+  "key.category.daily_rewards.general": "每日奖励"
 }

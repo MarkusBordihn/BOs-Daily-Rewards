@@ -21,7 +21,7 @@ package de.markusbordihn.dailyrewards.network;
 
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -45,7 +45,7 @@ public class NetworkHandlerManager {
     }
   }
 
-  public static boolean canSendMessageToServer(ResourceLocation messageId) {
+  public static boolean canSendMessageToServer(Identifier messageId) {
     return networkHandler != null && networkHandler.canSendToServer(messageId);
   }
 

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_all_preset_tracks_grant_once_per_day_together",
+  "environment": "daily_rewards:debug_time",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

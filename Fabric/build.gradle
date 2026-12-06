@@ -1,12 +1,14 @@
 plugins {
-  id 'fabric-loom' version "${fabric_loom}"
+  id 'net.fabricmc.fabric-loom-remap' version "${fabric_loom}"
   id 'maven-publish'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
 }
 
-archivesBaseName = "${mod_id}-fabric-${minecraft_version}"
+base {
+  archivesName = "${mod_id}-fabric-${minecraft_version}"
+}
 
 dependencies {
   minecraft "com.mojang:minecraft:${minecraft_version}"
@@ -20,7 +22,7 @@ dependencies {
   // Additional helpful Mods for development (runtime dependency)
   if (project.hasProperty('fabric_jei_mod') && project.fabric_jei_mod) {
     modRuntimeOnly("curse.maven:jei-238222:${project.fabric_jei_mod}")
-    modRuntimeOnly("curse.maven:mezzconfig-1689768:8887102")
+    modRuntimeOnly("curse.maven:mezzconfig-1689768:9048668")
   }
 }
 
@@ -71,11 +73,15 @@ tasks.withType(JavaCompile).configureEach {
   source(project(":Common").sourceSets.main.allSource)
 }
 
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
+}
+
 publishing {
   publications {
     mavenJava(MavenPublication) {
       groupId project.group
-      artifactId project.archivesBaseName
+      artifactId base.archivesName.get()
       version project.version
       from components.java
     }

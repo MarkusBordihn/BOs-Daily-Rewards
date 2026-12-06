@@ -42,6 +42,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -299,7 +300,7 @@ public class TrackEditorScreen extends Screen {
       return;
     }
 
-    int step = Screen.hasShiftDown() ? SHIFT_COUNT_STEP : 1;
+    int step = Minecraft.getInstance().hasShiftDown() ? SHIFT_COUNT_STEP : 1;
     ClientNetworkHandler.editTrackDay(
         EditTrackDayMessage.setCount(
             this.data.trackId(),
@@ -470,13 +471,10 @@ public class TrackEditorScreen extends Screen {
             y + 2,
             day.source() == TrackEditorData.Source.FILL);
       }
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 300);
       GuiSprites.number(guiGraphics, x + 2, y + 2, day.index() + 1, true);
       if (ScreenInput.isInside(mouseX, mouseY, x, y, CELL_SIZE, CELL_SIZE)) {
         guiGraphics.fill(x + 1, y + 1, x + CELL_SIZE - 1, y + CELL_SIZE - 1, COLOR_HOVER);
       }
-      guiGraphics.pose().popPose();
     }
   }
 
@@ -587,10 +585,7 @@ public class TrackEditorScreen extends Screen {
     guiGraphics.renderItemDecorations(
         this.font, entry.item(), x, y, entry.count() > 1 ? String.valueOf(entry.count()) : "");
     if (dimmed) {
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 250);
       guiGraphics.fill(x, y, x + 16, y + 16, COLOR_DIMMED);
-      guiGraphics.pose().popPose();
     }
   }
 
@@ -599,10 +594,7 @@ public class TrackEditorScreen extends Screen {
       return;
     }
 
-    guiGraphics.pose().pushPose();
-    guiGraphics.pose().translate(0, 0, 300);
     guiGraphics.fill(x, y, x + 16, y + 16, COLOR_HOVER);
-    guiGraphics.pose().popPose();
   }
 
   private static void renderSlot(GuiGraphics guiGraphics, int x, int y) {
@@ -613,14 +605,14 @@ public class TrackEditorScreen extends Screen {
 
   private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
     if (this.isOverClippedInfoLine(mouseX, mouseY)) {
-      guiGraphics.renderTooltip(
+      guiGraphics.setTooltipForNextFrame(
           this.font, this.font.split(this.getInfoLine(), INFO_MAX_WIDTH), mouseX, mouseY);
       return;
     }
 
     List<Component> lines = this.getHoveredTooltip(mouseX, mouseY);
     if (!lines.isEmpty()) {
-      guiGraphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+      guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
       return;
     }
 
@@ -698,14 +690,17 @@ public class TrackEditorScreen extends Screen {
 
     ItemStack itemStack = this.minecraft.player.getInventory().getItem(inventorySlot);
     if (!itemStack.isEmpty()) {
-      guiGraphics.renderTooltip(this.font, itemStack, mouseX, mouseY);
+      guiGraphics.setTooltipForNextFrame(this.font, itemStack, mouseX, mouseY);
     }
   }
 
   @Override
-  public boolean mouseClicked(double mouseX, double mouseY, int button) {
+  public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    double mouseX = event.x();
+    double mouseY = event.y();
+    int button = event.button();
     if (button != 0) {
-      return super.mouseClicked(mouseX, mouseY, button);
+      return super.mouseClicked(event, doubleClick);
     }
 
     int trackIndex = this.getTrackIndexAt(mouseX, mouseY);
@@ -743,7 +738,7 @@ public class TrackEditorScreen extends Screen {
       }
       return true;
     }
-    return super.mouseClicked(mouseX, mouseY, button);
+    return super.mouseClicked(event, doubleClick);
   }
 
   private boolean canAddFromInventory(int inventorySlot) {

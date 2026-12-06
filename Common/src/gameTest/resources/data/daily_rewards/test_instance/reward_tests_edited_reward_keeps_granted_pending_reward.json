@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_edited_reward_keeps_granted_pending_reward",
+  "environment": "minecraft:default",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

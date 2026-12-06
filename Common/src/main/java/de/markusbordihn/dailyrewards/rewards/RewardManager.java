@@ -20,6 +20,7 @@
 package de.markusbordihn.dailyrewards.rewards;
 
 import de.markusbordihn.dailyrewards.Constants;
+import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.core.JoinReminderSchedule;
 import de.markusbordihn.dailyrewards.core.storage.RewardSyntax;
@@ -45,8 +46,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -74,6 +77,10 @@ public class RewardManager {
     log.info("{} Starting daily rewards on {} ...", Constants.LOG_ICON_NAME, minecraftServer);
     server = minecraftServer;
     RewardSyntax.setLegacyNbtConverter(ItemStorage::convertLegacyNbt);
+    RewardSyntax.setMinecraft1211ComponentsConverter(
+        (id, components) ->
+            ItemStorage.convertMinecraft1211Components(
+                id, components, minecraftServer.registryAccess()));
     DailyRewardsConfig.load();
     TrackRegistry.prepareConfig();
     TrackRegistry.load(minecraftServer);
@@ -165,7 +172,7 @@ public class RewardManager {
   }
 
   public static void scheduleJoinActions(ServerPlayer serverPlayer) {
-    String name = serverPlayer.getGameProfile().getName();
+    String name = serverPlayer.getGameProfile().name();
     LocalDate today = today();
     data.update(
         serverPlayer.getUUID(), profile -> rolloverTracks(profile.withName(name), today));
@@ -202,7 +209,7 @@ public class RewardManager {
   }
 
   private static void runJoinActions(ServerPlayer serverPlayer) {
-    if (serverPlayer.hasPermissions(Commands.LEVEL_ADMINS)) {
+    if (Commands.LEVEL_ADMINS.check(serverPlayer.permissions())) {
       sendAdminNotices(serverPlayer);
     }
     int announcedRewards = checkRewards(serverPlayer);
@@ -367,14 +374,14 @@ public class RewardManager {
       return false;
     }
     if (track.permissionLevel() > 0
-        && !serverPlayer.hasPermissions(track.permissionLevel())) {
+        && !Command.hasPermissionLevel(serverPlayer.permissions(), track.permissionLevel())) {
       return false;
     }
     List<String> players = TrackLogic.playersFor(track, date.getMonthValue());
     if (players.isEmpty()) {
       return true;
     }
-    String name = serverPlayer.getGameProfile().getName();
+    String name = serverPlayer.getGameProfile().name();
     String uuid = serverPlayer.getUUID().toString();
     for (String entry : players) {
       if (entry.equalsIgnoreCase(name) || entry.equalsIgnoreCase(uuid)) {
@@ -415,7 +422,7 @@ public class RewardManager {
         track.id(),
         result.dayIndex() + 1,
         result.day(),
-        serverPlayer.getGameProfile().getName());
+        serverPlayer.getGameProfile().name());
 
     if (track.autoClaim()) {
       claimAll(serverPlayer, track.id(), false);
@@ -566,7 +573,16 @@ public class RewardManager {
 
   private static void finishClaim(ServerPlayer serverPlayer, int given) {
     if (given > 0) {
-      serverPlayer.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4F, 1.4F);
+      serverPlayer.connection.send(
+          new ClientboundSoundPacket(
+              BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_LEVELUP),
+              SoundSource.PLAYERS,
+              serverPlayer.getX(),
+              serverPlayer.getY(),
+              serverPlayer.getZ(),
+              0.4F,
+              1.4F,
+              serverPlayer.getRandom().nextLong()));
     }
     syncIfScreenOpen(serverPlayer);
   }

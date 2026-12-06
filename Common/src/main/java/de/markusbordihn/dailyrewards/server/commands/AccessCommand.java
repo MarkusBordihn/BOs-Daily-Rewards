@@ -107,7 +107,7 @@ public class AccessCommand extends Command {
     CommandSourceStack source = context.getSource();
     String trackId = StringArgumentType.getString(context, TRACK_ARGUMENT);
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
-    String playerName = serverPlayer.getGameProfile().getName();
+    String playerName = serverPlayer.getGameProfile().name();
     String uuid = serverPlayer.getUUID().toString();
     Component error =
         TrackRegistry.editTrack(
@@ -153,7 +153,7 @@ public class AccessCommand extends Command {
                 ? RewardManager.getData().findProfile(uuid).map(PlayerProfile::name).orElse("")
                 : "";
         if (serverPlayer != null) {
-          name = serverPlayer.getGameProfile().getName();
+          name = serverPlayer.getGameProfile().name();
         } else if (!storedName.isEmpty()) {
           name = storedName;
         }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_minecraft1211_item_components_are_converted_and_reported",
+  "environment": "minecraft:default",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

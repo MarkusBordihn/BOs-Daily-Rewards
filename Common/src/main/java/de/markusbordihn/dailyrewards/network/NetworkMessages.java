@@ -19,6 +19,16 @@
 
 package de.markusbordihn.dailyrewards.network;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.world.item.ItemStack;
+
 public class NetworkMessages {
 
   public static final int PROTOCOL_VERSION = 1;
@@ -33,4 +43,31 @@ public class NetworkMessages {
   public static final String KEY_CLASSIC_VIEW = "ClassicView";
 
   private NetworkMessages() {}
+
+  public static Tag saveItemStack(ItemStack itemStack, HolderLookup.Provider registries) {
+    return ItemStack.OPTIONAL_CODEC
+        .encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), itemStack)
+        .getOrThrow();
+  }
+
+  public static ItemStack parseItemStack(CompoundTag tag, HolderLookup.Provider registries) {
+    return ItemStack.OPTIONAL_CODEC
+        .parse(registries.createSerializationContext(NbtOps.INSTANCE), tag)
+        .result()
+        .orElse(ItemStack.EMPTY);
+  }
+
+  public static String componentToJson(Component component, HolderLookup.Provider registries) {
+    return ComponentSerialization.CODEC
+        .encodeStart(registries.createSerializationContext(JsonOps.INSTANCE), component)
+        .getOrThrow()
+        .toString();
+  }
+
+  public static Component componentFromJson(String json, HolderLookup.Provider registries) {
+    return ComponentSerialization.CODEC
+        .parse(
+            registries.createSerializationContext(JsonOps.INSTANCE), JsonParser.parseString(json))
+        .getOrThrow();
+  }
 }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_network_items_and_texts_survive_the_round_trip",
+  "environment": "minecraft:default",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

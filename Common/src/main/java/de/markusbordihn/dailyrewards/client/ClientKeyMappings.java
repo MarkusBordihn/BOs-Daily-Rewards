@@ -20,12 +20,15 @@
 package de.markusbordihn.dailyrewards.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import de.markusbordihn.dailyrewards.Constants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 
 public class ClientKeyMappings {
 
-  public static final String CATEGORY = "key.categories.daily_rewards";
+  public static final KeyMapping.Category CATEGORY =
+      new KeyMapping.Category(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "general"));
 
   // Unbound by default, so it never conflicts with the keys of other mods.
   public static final KeyMapping OPEN_REWARD_SCREEN =

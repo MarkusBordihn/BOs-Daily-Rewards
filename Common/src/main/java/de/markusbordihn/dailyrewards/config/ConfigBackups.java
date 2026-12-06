@@ -34,12 +34,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.SavedData;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -62,11 +60,12 @@ public class ConfigBackups {
   }
 
   public static Optional<Path> create(MinecraftServer server, String reason) {
-    HolderLookup.Provider registries = server.registryAccess();
     Map<String, CompoundTag> worldData =
         Map.of(
-            RewardSavedData.FILE_ID, savedDataFileTag(RewardSavedData.get(server), registries),
-            TrackSavedData.FILE_ID, savedDataFileTag(TrackSavedData.get(server), registries));
+            RewardSavedData.FILE_ID,
+            savedDataFileTag(RewardSavedData.get(server).save(new CompoundTag())),
+            TrackSavedData.FILE_ID,
+            savedDataFileTag(TrackSavedData.get(server).save(new CompoundTag())));
     try {
       Path backup =
           create(
@@ -107,10 +106,9 @@ public class ConfigBackups {
     return backup;
   }
 
-  private static CompoundTag savedDataFileTag(
-      SavedData savedData, HolderLookup.Provider registries) {
+  private static CompoundTag savedDataFileTag(CompoundTag savedDataTag) {
     CompoundTag fileTag = new CompoundTag();
-    fileTag.put("data", savedData.save(new CompoundTag(), registries));
+    fileTag.put("data", savedDataTag);
     NbtUtils.addCurrentDataVersion(fileTag);
     return fileTag;
   }

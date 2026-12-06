@@ -22,38 +22,39 @@ package de.markusbordihn.dailyrewards.client.screen;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public class GuiSprites {
 
-  public static final ResourceLocation WIDGETS =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/widgets.png");
-  public static final ResourceLocation CALENDAR =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/calendar.png");
-  public static final ResourceLocation STREAK =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/streak.png");
-  public static final ResourceLocation ADVENT =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/advent.png");
-  public static final ResourceLocation BANNER =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner.png");
+  public static final Identifier WIDGETS =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/widgets.png");
+  public static final Identifier CALENDAR =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/calendar.png");
+  public static final Identifier STREAK =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/streak.png");
+  public static final Identifier ADVENT =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/advent.png");
+  public static final Identifier BANNER =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner.png");
 
-  public static final ResourceLocation CLASSIC_COMPACT =
-      ResourceLocation.fromNamespaceAndPath(
+  public static final Identifier CLASSIC_COMPACT =
+      Identifier.fromNamespaceAndPath(
           Constants.MOD_ID, "textures/container/compact_screen.png");
-  public static final ResourceLocation CLASSIC_COMPACT_COMBINED =
-      ResourceLocation.fromNamespaceAndPath(
+  public static final Identifier CLASSIC_COMPACT_COMBINED =
+      Identifier.fromNamespaceAndPath(
           Constants.MOD_ID, "textures/container/compact_screen_combined.png");
-  public static final ResourceLocation CLASSIC_OVERVIEW =
-      ResourceLocation.fromNamespaceAndPath(
+  public static final Identifier CLASSIC_OVERVIEW =
+      Identifier.fromNamespaceAndPath(
           Constants.MOD_ID, "textures/container/overview_screen.png");
-  public static final ResourceLocation CLASSIC_SPECIAL_OVERVIEW =
-      ResourceLocation.fromNamespaceAndPath(
+  public static final Identifier CLASSIC_SPECIAL_OVERVIEW =
+      Identifier.fromNamespaceAndPath(
           Constants.MOD_ID, "textures/container/special_overview_screen.png");
-  public static final ResourceLocation CLASSIC_ICONS =
-      ResourceLocation.fromNamespaceAndPath(
+  public static final Identifier CLASSIC_ICONS =
+      Identifier.fromNamespaceAndPath(
           Constants.MOD_ID, "textures/container/icons.png");
-  public static final ResourceLocation VANILLA_CHEST =
-      ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/generic_54.png");
+  public static final Identifier VANILLA_CHEST =
+      Identifier.fromNamespaceAndPath("minecraft", "textures/gui/container/generic_54.png");
 
   public static final int CELL_Y = 0;
   public static final int CELL_WIDTH = 30;
@@ -159,11 +160,22 @@ public class GuiSprites {
   private GuiSprites() {}
 
   public static void icon(GuiGraphics guiGraphics, int x, int y, int iconX) {
-    guiGraphics.blit(WIDGETS, x, y, iconX, ICON_Y, ICON_SIZE, ICON_SIZE);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED, WIDGETS, x, y, iconX, ICON_Y, ICON_SIZE, ICON_SIZE, 256, 256);
   }
 
   public static void switchIcon(GuiGraphics guiGraphics, int x, int y) {
-    guiGraphics.blit(WIDGETS, x, y, ICON_SWITCH, CLASSIC_MARKER_Y, ICON_SIZE, ICON_SIZE);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        WIDGETS,
+        x,
+        y,
+        ICON_SWITCH,
+        CLASSIC_MARKER_Y,
+        ICON_SIZE,
+        ICON_SIZE,
+        256,
+        256);
   }
 
   public static void pageChevron(
@@ -175,11 +187,30 @@ public class GuiSprites {
       chevronX = hovered ? PAGE_CHEVRON_LEFT_HOVERED : PAGE_CHEVRON_LEFT;
     }
     guiGraphics.blit(
-        WIDGETS, x, y, chevronX, CLASSIC_MARKER_Y, PAGE_CHEVRON_WIDTH, PAGE_CHEVRON_HEIGHT);
+        RenderPipelines.GUI_TEXTURED,
+        WIDGETS,
+        x,
+        y,
+        chevronX,
+        CLASSIC_MARKER_Y,
+        PAGE_CHEVRON_WIDTH,
+        PAGE_CHEVRON_HEIGHT,
+        256,
+        256);
   }
 
   public static void classicMarker(GuiGraphics guiGraphics, int x, int y, int markerX) {
-    guiGraphics.blit(WIDGETS, x, y, markerX, CLASSIC_MARKER_Y, ICON_SIZE, ICON_SIZE);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        WIDGETS,
+        x,
+        y,
+        markerX,
+        CLASSIC_MARKER_Y,
+        ICON_SIZE,
+        ICON_SIZE,
+        256,
+        256);
   }
 
   public static void rarityFrame(
@@ -189,13 +220,16 @@ public class GuiSprites {
     }
 
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         WIDGETS,
         x,
         y,
         (rarity.ordinal() - 1) * RARITY_FRAME_SIZE,
         RARITY_FRAME_Y,
         RARITY_FRAME_SIZE,
-        RARITY_FRAME_SIZE);
+        RARITY_FRAME_SIZE,
+        256,
+        256);
   }
 
   public static void rarityGem(GuiGraphics guiGraphics, int x, int y, RewardRarity rarity) {
@@ -204,13 +238,16 @@ public class GuiSprites {
     }
 
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         WIDGETS,
         x,
         y,
         RARITY_GEM_X + (rarity.ordinal() - 1) * RARITY_GEM_SIZE,
         RARITY_FRAME_Y,
         RARITY_GEM_SIZE,
-        RARITY_GEM_SIZE);
+        RARITY_GEM_SIZE,
+        256,
+        256);
   }
 
   public static int number(GuiGraphics guiGraphics, int x, int y, int value, boolean light) {
@@ -219,13 +256,16 @@ public class GuiSprites {
     for (char character : text.toCharArray()) {
       int digit = character - '0';
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           WIDGETS,
           cursor,
           y,
           digit * DIGIT_STEP,
           light ? DIGIT_LIGHT_Y : DIGIT_DARK_Y,
           DIGIT_WIDTH,
-          DIGIT_HEIGHT);
+          DIGIT_HEIGHT,
+          256,
+          256);
       cursor += DIGIT_STEP;
     }
     return text.length() * DIGIT_STEP - 1;
@@ -241,13 +281,16 @@ public class GuiSprites {
     for (char character : text.toCharArray()) {
       int digit = character - '0';
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           WIDGETS,
           cursor,
           y,
           DIGIT_BROWN_X + digit * DIGIT_STEP,
           DIGIT_DARK_Y,
           DIGIT_WIDTH,
-          DIGIT_HEIGHT);
+          DIGIT_HEIGHT,
+          256,
+          256);
       cursor += DIGIT_STEP;
     }
   }

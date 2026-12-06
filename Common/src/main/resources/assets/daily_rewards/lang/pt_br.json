@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "Você não tem permissão para editar trilhas de recompensas.",
   "text.daily_rewards.inventory_button": "Recompensas Diárias",
   "key.daily_rewards.open": "Abrir Recompensas Diárias",
-  "key.categories.daily_rewards": "Recompensas Diárias"
+  "key.category.daily_rewards.general": "Recompensas Diárias"
 }

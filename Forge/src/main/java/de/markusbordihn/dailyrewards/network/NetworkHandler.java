@@ -36,7 +36,7 @@ import de.markusbordihn.dailyrewards.network.message.server.SetTrackEnabledMessa
 import net.minecraft.network.Connection;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -49,7 +49,7 @@ public class NetworkHandler implements NetworkHandlerInterface {
 
   // The channel is optional on both sides, so vanilla clients and servers can still connect.
   public static final SimpleChannel INSTANCE =
-      ChannelBuilder.named(ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "network"))
+      ChannelBuilder.named(Identifier.fromNamespaceAndPath(Constants.MOD_ID, "network"))
           .networkProtocolVersion(NetworkMessages.PROTOCOL_VERSION)
           .optional()
           .simpleChannel();
@@ -109,7 +109,7 @@ public class NetworkHandler implements NetworkHandlerInterface {
   }
 
   @Override
-  public boolean canSendToServer(ResourceLocation messageId) {
+  public boolean canSendToServer(Identifier messageId) {
     return Boolean.TRUE.equals(
         DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> ForgeClientNetwork::isServerPresent));
   }

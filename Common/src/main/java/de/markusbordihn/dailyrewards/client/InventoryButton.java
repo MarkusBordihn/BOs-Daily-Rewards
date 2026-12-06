@@ -21,7 +21,6 @@ package de.markusbordihn.dailyrewards.client;
 
 import de.markusbordihn.dailyrewards.client.screen.GuiSprites;
 import java.util.function.IntSupplier;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -89,7 +88,9 @@ public class InventoryButton extends Button {
   }
 
   @Override
-  public void renderString(GuiGraphics guiGraphics, Font font, int color) {
+  protected void renderContents(
+      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    this.renderDefaultSprite(guiGraphics);
     GuiSprites.icon(
         guiGraphics, this.getX() + ICON_INSET, this.getY() + ICON_INSET, GuiSprites.ICON_GIFT);
   }

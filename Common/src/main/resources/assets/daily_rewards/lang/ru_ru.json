@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "У вас нет прав на редактирование треков наград.",
   "text.daily_rewards.inventory_button": "Ежедневные награды",
   "key.daily_rewards.open": "Открыть ежедневные награды",
-  "key.categories.daily_rewards": "Ежедневные награды"
+  "key.category.daily_rewards.general": "Ежедневные награды"
 }

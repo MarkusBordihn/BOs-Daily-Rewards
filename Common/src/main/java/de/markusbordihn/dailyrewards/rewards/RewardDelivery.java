@@ -23,11 +23,11 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -80,12 +80,12 @@ public class RewardDelivery {
   }
 
   private static RewardEntry giveLootTableReward(ServerPlayer serverPlayer, RewardEntry entry) {
-    ResourceLocation lootTableId = ResourceLocation.tryParse(entry.id());
+    Identifier lootTableId = Identifier.tryParse(entry.id());
     LootTable lootTable =
         lootTableId == null
             ? LootTable.EMPTY
             : serverPlayer
-                .server
+                .level().getServer()
                 .reloadableRegistries()
                 .getLootTable(ResourceKey.create(Registries.LOOT_TABLE, lootTableId));
     if (lootTable == LootTable.EMPTY) {
@@ -95,7 +95,7 @@ public class RewardDelivery {
     }
 
     LootParams lootParams =
-        new LootParams.Builder(serverPlayer.serverLevel())
+        new LootParams.Builder(serverPlayer.level())
             .withParameter(LootContextParams.ORIGIN, serverPlayer.position())
             .withParameter(LootContextParams.THIS_ENTITY, serverPlayer)
             .withLuck(serverPlayer.getLuck())
@@ -115,12 +115,12 @@ public class RewardDelivery {
     CommandSourceStack commandSourceStack =
         serverPlayer
             .createCommandSourceStack()
-            .withPermission(Commands.LEVEL_OWNERS)
+            .withPermission(LevelBasedPermissionSet.OWNER)
             .withSuppressedOutput();
     for (String command : entry.commands()) {
       String resolvedCommand =
           command
-              .replace("%player%", serverPlayer.getGameProfile().getName())
+              .replace("%player%", serverPlayer.getGameProfile().name())
               .replace("%uuid%", serverPlayer.getUUID().toString())
               .replace("%day%", Integer.toString(dayNumber));
       if (resolvedCommand.startsWith("/")) {
@@ -128,7 +128,7 @@ public class RewardDelivery {
       }
       try {
         serverPlayer
-            .server
+            .level().getServer()
             .getCommands()
             .performPrefixedCommand(commandSourceStack, resolvedCommand);
       } catch (Exception exception) {

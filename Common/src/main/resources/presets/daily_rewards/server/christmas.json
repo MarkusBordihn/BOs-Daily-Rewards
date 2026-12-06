@@ -16,7 +16,7 @@
     ],
     [
       {
-        "item": "minecraft:enchanted_book[minecraft:stored_enchantments={levels:{\"minecraft:mending\":1}}]",
+        "item": "minecraft:enchanted_book[minecraft:stored_enchantments={\"minecraft:mending\":1}]",
         "name": "Boxing Day Book",
         "rarity": "rare"
       },

@@ -29,6 +29,7 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 public class StreakRewardScreen extends RewardScreen {
@@ -179,7 +180,17 @@ public class StreakRewardScreen extends RewardScreen {
 
   @Override
   protected void renderPanel(GuiGraphics guiGraphics) {
-    guiGraphics.blit(GuiSprites.STREAK, this.leftPos, this.topPos, 0, 0, WIDTH, HEIGHT);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.STREAK,
+        this.leftPos,
+        this.topPos,
+        0,
+        0,
+        WIDTH,
+        HEIGHT,
+        256,
+        256);
   }
 
   @Override
@@ -219,13 +230,16 @@ public class StreakRewardScreen extends RewardScreen {
               && days.get(start + slot + 1).state().isPast();
       int width = Math.min(GuiSprites.PATH_WIDTH, lastX - x);
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           x,
           pathY,
           GuiSprites.PATH_X,
           lit ? GuiSprites.PATH_LIT_Y : GuiSprites.PATH_Y,
           width,
-          GuiSprites.PATH_HEIGHT);
+          GuiSprites.PATH_HEIGHT,
+          256,
+          256);
     }
 
     for (int slot = 0; slot < count; slot++) {
@@ -242,7 +256,17 @@ public class StreakRewardScreen extends RewardScreen {
               case CLAIMABLE, TODAY -> GuiSprites.MILESTONE_ACTIVE;
               default -> GuiSprites.MILESTONE_FUTURE;
             };
-        guiGraphics.blit(GuiSprites.WIDGETS, x, y + bob, u, GuiSprites.NODE_Y, size, size);
+        guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED,
+            GuiSprites.WIDGETS,
+            x,
+            y + bob,
+            u,
+            GuiSprites.NODE_Y,
+            size,
+            size,
+            256,
+            256);
       } else {
         int u =
             switch (day.state()) {
@@ -252,7 +276,17 @@ public class StreakRewardScreen extends RewardScreen {
               case MISSED -> GuiSprites.NODE_MISSED;
               default -> GuiSprites.NODE_FUTURE;
             };
-        guiGraphics.blit(GuiSprites.WIDGETS, x, y + bob, u, GuiSprites.NODE_Y, size, size);
+        guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED,
+            GuiSprites.WIDGETS,
+            x,
+            y + bob,
+            u,
+            GuiSprites.NODE_Y,
+            size,
+            size,
+            256,
+            256);
       }
       int iconOffset = (size - 16) / 2;
       this.renderDayIcon(guiGraphics, day, x + iconOffset, y + iconOffset + bob);
@@ -269,26 +303,32 @@ public class StreakRewardScreen extends RewardScreen {
     int barX = this.leftPos + (WIDTH - GuiSprites.BAR_WIDTH) / 2;
     int barY = this.topPos + BAR_Y;
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.WIDGETS,
         barX,
         barY,
         0,
         GuiSprites.BAR_Y,
         GuiSprites.BAR_WIDTH,
-        GuiSprites.BAR_HEIGHT);
+        GuiSprites.BAR_HEIGHT,
+        256,
+        256);
     int length = Math.max(1, days.size());
     int fill =
         Math.min(
             GuiSprites.BAR_FILL_WIDTH, this.track.progress() * GuiSprites.BAR_FILL_WIDTH / length);
     if (fill > 0) {
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           barX + 1,
           barY + 1,
           0,
           GuiSprites.BAR_FILL_Y,
           fill,
-          GuiSprites.BAR_FILL_HEIGHT);
+          GuiSprites.BAR_FILL_HEIGHT,
+          256,
+          256);
     }
     Component progress =
         this.track.cycles() > 0

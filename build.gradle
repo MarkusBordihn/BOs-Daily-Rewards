@@ -23,7 +23,7 @@ buildscript {
 
 plugins {
   id 'idea'
-  id "org.jetbrains.gradle.plugin.idea-ext" version "1.1.8"
+  id "org.jetbrains.gradle.plugin.idea-ext" version "1.3"
 }
 
 def ghostRefScript = file(findProperty('ghostRefIndex') ?: '')
@@ -133,14 +133,14 @@ subprojects {
 
   dependencies {
     configurations.configureEach {
-      resolutionStrategy.force 'org.ow2.asm:asm-analysis:9.7'
-      resolutionStrategy.force 'org.ow2.asm:asm-util:9.7'
+      resolutionStrategy.force 'org.ow2.asm:asm:9.8'
+      resolutionStrategy.force 'org.ow2.asm:asm-commons:9.8'
     }
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '8.14.8'
-    distributionSha256Sum = '94da89692fc3ca6d2d0ce6bb48548762ea0f1897ba444286f5c7f3759c7af651'
+    gradleVersion = '9.9.3'
+    distributionSha256Sum = '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b'
     distributionType = Wrapper.DistributionType.BIN
   }
 

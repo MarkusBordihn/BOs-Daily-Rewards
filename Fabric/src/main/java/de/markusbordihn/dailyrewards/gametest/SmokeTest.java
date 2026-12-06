@@ -20,13 +20,13 @@
 package de.markusbordihn.dailyrewards.gametest;
 
 import de.markusbordihn.dailyrewards.Constants;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 public class SmokeTest {
 
-  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  @GameTest(structure = "daily_rewards:gametest.3x3x3")
   public void modIsLoaded(GameTestHelper helper) {
     helper.assertTrue(
         FabricLoader.getInstance().isModLoaded(Constants.MOD_ID),

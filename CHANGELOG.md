@@ -1,4 +1,4 @@
-# Changelog for Daily Rewards (1.21.1)
+# Changelog for Daily Rewards (1.21.11)
 
 ## Note
 
@@ -7,8 +7,8 @@ the [GitHub History][history] instead.
 
 ### 6.0.0
 
-⚠️ Complete rewrite for Fabric, Forge and NeoForge 1.21.1. Configs and player progress of 5.x are
-migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
+⚠️ Complete rewrite for Fabric, Forge and NeoForge 1.21.11. Configs and player progress of 5.x
+are migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
 
 - Fixed #16, #18, #43 and #44 by reporting invalid config values instead of replacing them.
 - Fixed #4, #7 and #28 by removing the reward slots, rewards are claimed with a click.

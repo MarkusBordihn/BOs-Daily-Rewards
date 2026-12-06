@@ -26,7 +26,7 @@ import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 public record EditTrackDayMessage(
@@ -41,8 +41,8 @@ public record EditTrackDayMessage(
     String revision)
     implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "edit_day");
+  public static final Identifier MESSAGE_ID =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "edit_day");
   public static final CustomPacketPayload.Type<EditTrackDayMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
   public static final StreamCodec<RegistryFriendlyByteBuf, EditTrackDayMessage> STREAM_CODEC =
@@ -142,7 +142,7 @@ public record EditTrackDayMessage(
   }
 
   @Override
-  public ResourceLocation id() {
+  public Identifier id() {
     return MESSAGE_ID;
   }
 

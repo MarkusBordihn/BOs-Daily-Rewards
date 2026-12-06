@@ -36,7 +36,7 @@ import de.markusbordihn.dailyrewards.network.message.server.SetTrackEnabledMessa
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -45,7 +45,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-@EventBusSubscriber(bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber
 public class NetworkHandler implements NetworkHandlerInterface {
 
   @SubscribeEvent
@@ -106,12 +106,12 @@ public class NetworkHandler implements NetworkHandlerInterface {
   @Override
   public void sendToServer(NetworkMessageRecord message) {
     if (this.canSendToServer(message.id())) {
-      PacketDistributor.sendToServer(message);
+      NeoForgeClientNetwork.sendToServer(message);
     }
   }
 
   @Override
-  public boolean canSendToServer(ResourceLocation messageId) {
-    return FMLEnvironment.dist.isClient() && NeoForgeClientNetwork.isServerPresent(messageId);
+  public boolean canSendToServer(Identifier messageId) {
+    return FMLEnvironment.getDist().isClient() && NeoForgeClientNetwork.isServerPresent(messageId);
   }
 }

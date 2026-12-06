@@ -1,6 +1,6 @@
 plugins {
   id 'maven-publish'
-  id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+  id 'net.minecraftforge.gradle' version '[7.0.17,8)'
   id 'net.darkhax.curseforgegradle' version '1.1.28'
   id 'nu.studer.credentials' version '3.0'
   id "com.modrinth.minotaur" version "2.+"
@@ -8,126 +8,135 @@ plugins {
 
 apply plugin: 'net.minecraftforge.gradle'
 
-archivesBaseName = "${mod_id}-forge-${minecraft_version}"
+base {
+  archivesName = "${mod_id}-forge-${minecraft_version}"
+}
+
+sourceSets {
+  gameTest {
+    resources.srcDir project(":Common").file('src/gameTest/resources')
+    compileClasspath += main.compileClasspath + main.output
+    runtimeClasspath += main.runtimeClasspath + main.output
+  }
+}
 
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
+
+// ForgeGradle 7 only inherits launch settings from the Forge metadata for runs named like one of
+// its own, so a custom client run has to repeat the ones of the "client" entry.
+def configureAsClient = { run ->
+  run.mainClass = 'net.minecraftforge.bootstrap.ForgeBootstrap'
+  run.args '--launchTarget', 'forge_userdev_client', '--version', 'MOD_DEV', '--assetIndex',
+      '{asset_index}', '--assetsDir', '{assets_root}', '--gameDir', '.'
+  run.jvmArgs '-Djava.net.preferIPv6Addresses=system'
+  run.environment(['MCP_MAPPINGS': '{mcp_mappings}'])
+}
+
 minecraft {
   mappings channel: 'official', version: "${project.minecraft_version}"
 
-  reobf = false
-  copyIdeResources = true
-
   // Run configurations
   runs {
+
+    configureEach {
+      systemProperty 'forge.logging.markers', 'REGISTRIES'
+      systemProperty 'forge.logging.console.level', 'debug'
+      systemProperty 'forge.enabledGameTestNamespaces', project.mod_id
+      systemProperty 'eventbus.api.strictRuntimeChecks', 'true'
+    }
+
     client {
-      jvmArgs "-XX:+AllowEnhancedClassRedefinition"
-      workingDirectory project.file('run/client')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+      workingDir = project.file('run/client')
     }
 
     client2 {
-      parent minecraft.runs.client
-      workingDirectory project.file('run/client2')
+      configureAsClient(it)
+      workingDir = project.file('run/client2')
       args '--username', 'guest_player'
     }
 
     if (rootProject.findProperty('clientRuntimeTest')?.isAvailable()) {
       clientTest {
-        parent minecraft.runs.client
-        workingDirectory project.file('run/clienttest')
+        configureAsClient(it)
+        workingDir = project.file('run/clienttest')
       }
     }
 
     server {
-      jvmArgs "-XX:+AllowEnhancedClassRedefinition"
-      workingDirectory project.file('run/server')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+      workingDir = project.file('run/server')
     }
 
     gameTestServer {
-      workingDirectory project.file('run/gametestserver')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
-
-      // Mixin Support
-      property 'mixin.env.remapRefMap', 'true'
-      property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
+      workingDir = project.file('run/gametestserver')
+      systemProperty 'forge.enableGameTest', 'true'
     }
 
     data {
-      workingDirectory project.file('run/data')
-      property 'forge.logging.markers', 'REGISTRIES'
-      property 'forge.logging.console.level', 'debug'
-      property 'forge.enabledGameTestNamespaces', "${project.mod_id}"
-
+      workingDir = project.file('run/data')
       args '--mod', "${project.mod_id}", '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
-      mods {
-        "${project.mod_id}" {
-          source sourceSets.main
-        }
-      }
     }
   }
 }
 
 tasks.matching { it.name == 'runGameTestServer' }.configureEach {
-  doFirst {
-    def forgeCommonConfig = file('run/gametestserver/config/forge-common.toml')
-    forgeCommonConfig.parentFile.mkdirs()
-    forgeCommonConfig.text = '[general]\nfixGameTestBlockPosAsserts = false\n'
-  }
+  classpath(sourceSets.gameTest.output)
+}
+
+tasks.named('compileGameTestJava').configure {
+  dependsOn tasks.named('processGameTestResources')
 }
 
 // Include resources generated by data generators.
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+repositories {
+  mavenCentral()
+  maven minecraft.mavenizer
+  maven fg.forgeMaven
+  maven fg.minecraftLibsMaven
+  maven {
+    name = 'Forge'
+    url = 'https://maven.minecraftforge.net'
+  }
+  maven {
+    name = 'Minecraft libraries'
+    url = 'https://libraries.minecraft.net'
+  }
+  exclusiveContent {
+    forRepository {
+      maven {
+        name = 'Sponge'
+        url = 'https://repo.spongepowered.org/repository/maven-public'
+      }
+    }
+    filter {
+      includeGroupAndSubgroups('org.spongepowered')
+    }
+  }
+}
+
 dependencies {
-  minecraft "net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}"
+  implementation minecraft.dependency("net.minecraftforge:forge:${project.minecraft_version}-${project.forge_version}")
+
+  annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.1'
 
   // Include Common code
   compileOnly project(":Common")
 
   // Additional helpful Mods for development (runtime dependency)
   if (project.hasProperty('forge_jei_mod') && project.forge_jei_mod) {
-    runtimeOnly fg.deobf("curse.maven:jei-238222:${project.forge_jei_mod}")
+    runtimeOnly "curse.maven:jei-238222:${project.forge_jei_mod}"
   }
 
   implementation('net.sf.jopt-simple:jopt-simple:5.0.4') { version { strictly '5.0.4' } }
 }
 
-tasks.withType(JavaCompile).configureEach {
+tasks.withType(JavaCompile).matching { it.name != 'compileGameTestJava' }.configureEach {
   source(project(":Common").sourceSets.main.allSource)
+}
+
+tasks.withType(Test).configureEach {
+  failOnNoDiscoveredTests = false
 }
 
 processResources {

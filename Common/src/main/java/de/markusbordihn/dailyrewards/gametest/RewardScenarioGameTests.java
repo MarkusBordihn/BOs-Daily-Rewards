@@ -59,7 +59,7 @@ import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
@@ -123,12 +123,13 @@ public class RewardScenarioGameTests {
       assertRewardsOnlyOnDay(helper, syncedDays(helper, payload, adventTrack), adventTrack, 1);
       assertRewardsOnlyOnDay(helper, syncedDays(helper, payload, hiddenTrack), hiddenTrack, 0);
       helper.assertTrue(
-          syncedDays(helper, payload, adventTrack).getCompound(5).getBoolean("Special"),
+          syncedDays(helper, payload, adventTrack).getCompoundOrEmpty(5).getBooleanOr(
+              "Special", false),
           "The rare advent door lost its star");
       ListTag previewDays = syncedDays(helper, payload, previewTrack);
       for (int index = 0; index < previewDays.size(); index++) {
         helper.assertTrue(
-            previewDays.getCompound(index).contains("Item"),
+            previewDays.getCompoundOrEmpty(index).contains("Item"),
             "preview=true no longer shows day " + (index + 1));
       }
     } finally {
@@ -392,9 +393,9 @@ public class RewardScenarioGameTests {
           trackState(serverPlayer, track).equals(granted),
           "Editing the track changed the granted reward: " + trackState(serverPlayer, track));
       CompoundTag dayOne =
-          syncedDays(helper, createRewardData(serverPlayer), track).getCompound(0);
+          syncedDays(helper, createRewardData(serverPlayer), track).getCompoundOrEmpty(0);
       helper.assertTrue(
-          ItemStack.parseOptional(server.registryAccess(), dayOne.getCompound("Item"))
+          NetworkMessages.parseItemStack(dayOne.getCompoundOrEmpty("Item"), server.registryAccess())
               .is(Items.BREAD),
           "The screen shows the edited reward instead of the granted one: " + dayOne);
       RewardManager.claimAll(serverPlayer, track.id(), false);
@@ -442,15 +443,15 @@ public class RewardScenarioGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_shuffle");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
-      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData, server.registryAccess());
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
+      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
       DimensionDataStorage reloaded =
           new DimensionDataStorage(
-              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess());
+              dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
-          reloaded.computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID);
+          reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
-          reloaded.computeIfAbsent(TrackSavedData.factory(), TrackSavedData.FILE_ID);
+          reloaded.computeIfAbsent(TrackSavedData.TYPE);
 
       for (TrackDefinition track : tracks) {
         TrackState state = rewardData.profile(uuid).trackState(track.id());
@@ -470,7 +471,8 @@ public class RewardScenarioGameTests {
             track.id() + " did not continue with the shuffled day 10 after loading");
       }
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to prepare the data folder: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
       deleteFolder(dataFolder);
     }
@@ -489,21 +491,22 @@ public class RewardScenarioGameTests {
 
   private static ListTag syncedDays(
       GameTestHelper helper, CompoundTag payload, TrackDefinition track) {
-    ListTag tracks = payload.getList(NetworkMessages.KEY_TRACKS, Tag.TAG_COMPOUND);
+    ListTag tracks = payload.getListOrEmpty(NetworkMessages.KEY_TRACKS);
     for (int index = 0; index < tracks.size(); index++) {
-      CompoundTag trackTag = tracks.getCompound(index);
-      if (trackTag.getString("Id").equals(track.id())) {
-        return trackTag.getList("Days", Tag.TAG_COMPOUND);
+      CompoundTag trackTag = tracks.getCompoundOrEmpty(index);
+      if (trackTag.getStringOr("Id", "").equals(track.id())) {
+        return trackTag.getListOrEmpty("Days");
       }
     }
-    throw new GameTestAssertException(track.id() + " is missing in the reward data");
+    throw new GameTestAssertException(
+        Component.literal(track.id() + " is missing in the reward data"), 0);
   }
 
   private static void assertRewardsOnlyOnDay(
       GameTestHelper helper, ListTag days, TrackDefinition track, int grantedIndex) {
     helper.assertTrue(days.size() == 7, track.id() + " has " + days.size() + " days");
     for (int index = 0; index < days.size(); index++) {
-      CompoundTag day = days.getCompound(index);
+      CompoundTag day = days.getCompoundOrEmpty(index);
       boolean sendsReward = day.contains("Item") || day.contains("Rarity") || day.contains("Lines");
       helper.assertTrue(
           sendsReward == (index == grantedIndex),
@@ -511,7 +514,7 @@ public class RewardScenarioGameTests {
               + " day "
               + (index + 1)
               + " ("
-              + day.getString("State")
+              + day.getStringOr("State", "")
               + ") "
               + (sendsReward ? "reveals its reward: " : "lost its granted reward: ")
               + day);
@@ -540,13 +543,14 @@ public class RewardScenarioGameTests {
     Path dataFolder = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_profile");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData, server.registryAccess());
+      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
       return new DimensionDataStorage(
-              dataFolder.toFile(), server.getFixerUpper(), server.registryAccess())
-          .computeIfAbsent(RewardSavedData.factory(), RewardSavedData.FILE_ID)
+              dataFolder, server.getFixerUpper(), server.registryAccess())
+          .computeIfAbsent(RewardSavedData.TYPE)
           .profile(uuid);
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to prepare the data folder: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
       deleteFolder(dataFolder);
     }

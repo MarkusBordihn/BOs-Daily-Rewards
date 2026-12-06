@@ -41,12 +41,19 @@ public final class RewardSyntax {
 
   private static BiFunction<String, String, Optional<String>> legacyNbtConverter =
       (id, legacyNbt) -> Optional.empty();
+  private static BiFunction<String, String, Optional<String>> minecraft1211ComponentsConverter =
+      (id, components) -> Optional.empty();
 
   private RewardSyntax() {}
 
   public static void setLegacyNbtConverter(
       BiFunction<String, String, Optional<String>> legacyNbtConverter) {
     RewardSyntax.legacyNbtConverter = legacyNbtConverter;
+  }
+
+  public static void setMinecraft1211ComponentsConverter(
+      BiFunction<String, String, Optional<String>> minecraft1211ComponentsConverter) {
+    RewardSyntax.minecraft1211ComponentsConverter = minecraft1211ComponentsConverter;
   }
 
   public static RewardDay parseDay(JsonElement element) {
@@ -158,6 +165,13 @@ public final class RewardSyntax {
               legacyNbt,
               "Item NBT " + legacyNbt + " in \"" + value + "\"",
               problems);
+    } else if (components != null) {
+      components =
+          convertMinecraft1211Components(
+              RewardEntry.normalizeId(text),
+              components,
+              "Item components " + components + " in \"" + value + "\"",
+              problems);
     }
     return RewardEntry.item(text, count, components);
   }
@@ -224,6 +238,22 @@ public final class RewardSyntax {
             + COMPONENTS_EXAMPLE
             + "\".");
     return null;
+  }
+
+  private static String convertMinecraft1211Components(
+      String id, String components, String source, Consumer<String> problems) {
+    Optional<String> convertedComponents = minecraft1211ComponentsConverter.apply(id, components);
+    if (convertedComponents.isEmpty()) {
+      return components;
+    }
+
+    problems.accept(
+        source
+            + " uses the component syntax of Minecraft 1.21.1 and was converted to \""
+            + id
+            + convertedComponents.get()
+            + "\". Please use this syntax in the file.");
+    return convertedComponents.get();
   }
 
   private static RewardEntry parseObject(JsonObject object, Consumer<String> problems) {

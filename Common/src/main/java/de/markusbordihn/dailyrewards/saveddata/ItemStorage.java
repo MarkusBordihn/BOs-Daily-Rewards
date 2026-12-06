@@ -19,6 +19,8 @@
 
 package de.markusbordihn.dailyrewards.saveddata;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParseException;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
@@ -31,11 +33,15 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.SharedConstants;
 import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.TagParser;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.StrictJsonParser;
 import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.util.datafix.fixes.References;
 import org.apache.logging.log4j.LogManager;
@@ -47,6 +53,7 @@ public class ItemStorage {
   public static final String SCHEMA_VERSION_TAG = "SchemaVersion";
   public static final String ITEM_DATA_VERSION_TAG = "ItemDataVersion";
   public static final int MINECRAFT_1_20_1_DATA_VERSION = 3465;
+  public static final int MINECRAFT_1_21_1_DATA_VERSION = 3955;
 
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   private static final String ID_TAG = "id";
@@ -58,17 +65,21 @@ public class ItemStorage {
   private static final String LEGACY_INVALID_TAG_TAG = "InvalidTag";
   private static final String REMOVED_COMPONENT_PREFIX =
       String.valueOf(ItemParser.SYNTAX_REMOVED_COMPONENT);
+  private static final List<String> JSON_TEXT_COMPONENTS =
+      List.of(
+          "minecraft:custom_name",
+          "minecraft:item_name",
+          "minecraft:lore",
+          "minecraft:written_book_content");
 
   private ItemStorage() {}
 
   public static int currentDataVersion() {
-    return SharedConstants.getCurrentVersion().getDataVersion().getVersion();
+    return SharedConstants.getCurrentVersion().dataVersion().version();
   }
 
   public static int readDataVersionOrCurrent(CompoundTag compoundTag) {
-    return compoundTag.contains(ITEM_DATA_VERSION_TAG, Tag.TAG_ANY_NUMERIC)
-        ? compoundTag.getInt(ITEM_DATA_VERSION_TAG)
-        : currentDataVersion();
+    return compoundTag.getInt(ITEM_DATA_VERSION_TAG).orElseGet(ItemStorage::currentDataVersion);
   }
 
   public static boolean needsUpgrade(CompoundTag compoundTag) {
@@ -98,18 +109,86 @@ public class ItemStorage {
     legacyItemTag.putString(ID_TAG, id);
     legacyItemTag.putByte(LEGACY_COUNT_TAG, (byte) 1);
     try {
-      legacyItemTag.put(LEGACY_TAG_TAG, TagParser.parseTag(legacyNbt));
+      legacyItemTag.put(LEGACY_TAG_TAG, TagParser.parseCompoundFully(legacyNbt));
     } catch (CommandSyntaxException exception) {
       return Optional.empty();
     }
     CompoundTag itemTag = upgrade(legacyItemTag, MINECRAFT_1_20_1_DATA_VERSION);
-    return itemTag.contains(COMPONENTS_TAG, Tag.TAG_COMPOUND)
-        ? Optional.ofNullable(componentsToText(itemTag.getCompound(COMPONENTS_TAG)))
-        : Optional.empty();
+    return itemTag.getCompound(COMPONENTS_TAG).map(ItemStorage::componentsToText);
+  }
+
+  public static Optional<String> convertMinecraft1211Components(
+      String id, String components, HolderLookup.Provider registries) {
+    CompoundTag componentsTag;
+    try {
+      componentsTag = textToComponents(components);
+    } catch (CommandSyntaxException exception) {
+      return Optional.empty();
+    }
+    CompoundTag componentsToUpgrade =
+        isValidItem(id + components, registries)
+            ? jsonTextComponents(componentsTag)
+            : componentsTag;
+    if (componentsToUpgrade.isEmpty()) {
+      return Optional.empty();
+    }
+
+    CompoundTag itemTag = new CompoundTag();
+    itemTag.putString(ID_TAG, id);
+    itemTag.putInt(COUNT_TAG, 1);
+    itemTag.put(COMPONENTS_TAG, componentsToUpgrade.copy());
+    return upgrade(itemTag, MINECRAFT_1_21_1_DATA_VERSION)
+        .getCompound(COMPONENTS_TAG)
+        .map(
+            upgradedComponents -> {
+              CompoundTag mergedComponents = componentsTag.copy();
+              componentsToUpgrade.keySet().forEach(mergedComponents::remove);
+              return componentsToText(mergedComponents.merge(upgradedComponents));
+            })
+        .filter(convertedComponents -> isValidItem(id + convertedComponents, registries));
+  }
+
+  private static CompoundTag jsonTextComponents(CompoundTag componentsTag) {
+    CompoundTag jsonTextComponents = new CompoundTag();
+    for (String key : JSON_TEXT_COMPONENTS) {
+      Tag component = componentsTag.get(key);
+      if (component != null && containsJsonText(component)) {
+        jsonTextComponents.put(key, component);
+      }
+    }
+    return jsonTextComponents;
+  }
+
+  private static boolean containsJsonText(Tag tag) {
+    return switch (tag) {
+      case StringTag(String text) -> isJsonText(text);
+      case ListTag listTag -> listTag.stream().anyMatch(ItemStorage::containsJsonText);
+      case CompoundTag compoundTag ->
+          compoundTag.values().stream().anyMatch(ItemStorage::containsJsonText);
+      default -> false;
+    };
+  }
+
+  private static boolean isJsonText(String text) {
+    try {
+      JsonElement json = StrictJsonParser.parse(text);
+      return json.isJsonObject() || json.isJsonArray();
+    } catch (JsonParseException exception) {
+      return false;
+    }
+  }
+
+  private static boolean isValidItem(String itemText, HolderLookup.Provider registries) {
+    try {
+      new ItemParser(registries).parse(new StringReader(itemText));
+      return true;
+    } catch (CommandSyntaxException exception) {
+      return false;
+    }
   }
 
   public static String componentsToText(CompoundTag componentsTag) {
-    List<String> keys = new ArrayList<>(componentsTag.getAllKeys());
+    List<String> keys = new ArrayList<>(componentsTag.keySet());
     if (keys.isEmpty()) {
       return null;
     }
@@ -134,13 +213,13 @@ public class ItemStorage {
       if (reader.peek() == ItemParser.SYNTAX_REMOVED_COMPONENT) {
         reader.skip();
         componentsTag.put(
-            REMOVED_COMPONENT_PREFIX + ResourceLocation.read(reader), new CompoundTag());
+            REMOVED_COMPONENT_PREFIX + Identifier.read(reader), new CompoundTag());
       } else {
-        String key = ResourceLocation.read(reader).toString();
+        String key = Identifier.read(reader).toString();
         reader.skipWhitespace();
         reader.expect(ItemParser.SYNTAX_COMPONENT_ASSIGNMENT);
         reader.skipWhitespace();
-        componentsTag.put(key, new TagParser(reader).readValue());
+        componentsTag.put(key, TagParser.create(NbtOps.INSTANCE).parseAsArgument(reader));
       }
       reader.skipWhitespace();
       if (!reader.canRead() || reader.peek() != ItemParser.SYNTAX_COMPONENT_SEPARATOR) {
@@ -162,23 +241,26 @@ public class ItemStorage {
     if (isLegacyLayout(itemTag)) {
       itemTag = upgrade(itemTag, MINECRAFT_1_20_1_DATA_VERSION);
     }
-    String id = itemTag.getString(ID_TAG);
+    String id = itemTag.getStringOr(ID_TAG, "");
     if (id.isEmpty()) {
       return DataResult.error(() -> "Stored reward item without id: " + compoundTag);
     }
 
-    if (itemTag.contains(LEGACY_INVALID_TAG_TAG, Tag.TAG_STRING)) {
-      log.warn(
-          "Stored reward item {} has invalid NBT {}, the item is kept without it.",
-          id,
-          itemTag.getString(LEGACY_INVALID_TAG_TAG));
-    }
-    int count = itemTag.contains(COUNT_TAG, Tag.TAG_ANY_NUMERIC) ? itemTag.getInt(COUNT_TAG) : 1;
+    itemTag
+        .getString(LEGACY_INVALID_TAG_TAG)
+        .ifPresent(
+            invalidTag ->
+                log.warn(
+                    "Stored reward item {} has invalid NBT {}, the item is kept without it.",
+                    id,
+                    invalidTag));
+    int count = itemTag.getIntOr(COUNT_TAG, 1);
     String components = null;
-    if (itemTag.contains(COMPONENTS_TAG, Tag.TAG_COMPOUND)) {
-      components = componentsToText(itemTag.getCompound(COMPONENTS_TAG));
-    } else if (itemTag.contains(INVALID_COMPONENTS_TAG, Tag.TAG_STRING)) {
-      components = itemTag.getString(INVALID_COMPONENTS_TAG);
+    Optional<CompoundTag> componentsTag = itemTag.getCompound(COMPONENTS_TAG);
+    if (componentsTag.isPresent()) {
+      components = componentsToText(componentsTag.get());
+    } else {
+      components = itemTag.getString(INVALID_COMPONENTS_TAG).orElse(null);
     }
     return DataResult.success(new StoredItem(id, Math.max(1, count), components));
   }

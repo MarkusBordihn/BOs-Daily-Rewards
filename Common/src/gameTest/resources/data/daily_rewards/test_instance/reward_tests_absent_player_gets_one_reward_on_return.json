@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_absent_player_gets_one_reward_on_return",
+  "environment": "daily_rewards:debug_time",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

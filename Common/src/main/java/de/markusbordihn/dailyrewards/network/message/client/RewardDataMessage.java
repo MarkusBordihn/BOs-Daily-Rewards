@@ -28,12 +28,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record RewardDataMessage(CompoundTag data) implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "reward_data");
+  public static final Identifier MESSAGE_ID =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "reward_data");
   public static final CustomPacketPayload.Type<RewardDataMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
   public static final StreamCodec<RegistryFriendlyByteBuf, RewardDataMessage> STREAM_CODEC =
@@ -49,7 +49,7 @@ public record RewardDataMessage(CompoundTag data) implements NetworkMessageRecor
   }
 
   @Override
-  public ResourceLocation id() {
+  public Identifier id() {
     return MESSAGE_ID;
   }
 
@@ -62,7 +62,8 @@ public record RewardDataMessage(CompoundTag data) implements NetworkMessageRecor
   public void handleClient() {
     if (this.data != null) {
       RewardScreens.handleRewardData(
-          ClientRewardData.parse(this.data), this.data.getBoolean(NetworkMessages.KEY_OPEN));
+          ClientRewardData.parse(this.data),
+          this.data.getBooleanOr(NetworkMessages.KEY_OPEN, false));
     }
   }
 }

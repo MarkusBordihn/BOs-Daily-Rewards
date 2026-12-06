@@ -25,15 +25,15 @@ import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 // With claimAll an empty trackId claims the rewards of all tracks.
 public record ClaimRewardMessage(String trackId, int day, boolean claimAll)
     implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "claim");
+  public static final Identifier MESSAGE_ID =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "claim");
   public static final CustomPacketPayload.Type<ClaimRewardMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
   public static final StreamCodec<RegistryFriendlyByteBuf, ClaimRewardMessage> STREAM_CODEC =
@@ -51,7 +51,7 @@ public record ClaimRewardMessage(String trackId, int day, boolean claimAll)
   }
 
   @Override
-  public ResourceLocation id() {
+  public Identifier id() {
     return MESSAGE_ID;
   }
 

@@ -65,17 +65,9 @@ public class ClientEventHandler {
     InventoryButton.updateAll(event.getScreen());
   }
 
-  @EventBusSubscriber(
-      modid = Constants.MOD_ID,
-      value = Dist.CLIENT,
-      bus = EventBusSubscriber.Bus.MOD)
-  public static class ModEvents {
-
-    private ModEvents() {}
-
-    @SubscribeEvent
-    public static void handleRegisterKeyMappingsEvent(RegisterKeyMappingsEvent event) {
-      event.register(ClientKeyMappings.OPEN_REWARD_SCREEN);
-    }
+  @SubscribeEvent
+  public static void handleRegisterKeyMappingsEvent(RegisterKeyMappingsEvent event) {
+    event.registerCategory(ClientKeyMappings.CATEGORY);
+    event.register(ClientKeyMappings.OPEN_REWARD_SCREEN);
   }
 }

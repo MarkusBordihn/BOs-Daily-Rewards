@@ -23,35 +23,36 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.resources.Identifier;
 
 public class BannerTextures {
 
-  public static final ResourceLocation FALLBACK =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner/fallback.png");
+  public static final Identifier FALLBACK =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "textures/gui/banner/fallback.png");
   private static final String FOLDER = "textures/gui/banner/";
   private static final int ASPECT_WIDTH = 256;
   private static final int ASPECT_HEIGHT = 96;
 
   private BannerTextures() {}
 
-  public static ResourceLocation find(Track track) {
-    ResourceLocation configured = location(track.banner());
+  public static Identifier find(Track track) {
+    Identifier configured = location(track.banner());
     if (configured != null && exists(configured)) {
       return configured;
     }
 
-    ResourceLocation byTrackId = location(track.id());
+    Identifier byTrackId = location(track.id());
     return byTrackId != null && exists(byTrackId) ? byTrackId : null;
   }
 
-  public static ResourceLocation findOrFallback(Track track) {
-    ResourceLocation banner = find(track);
+  public static Identifier findOrFallback(Track track) {
+    Identifier banner = find(track);
     return banner != null ? banner : FALLBACK;
   }
 
   public static void renderCentered(
-      GuiGraphics guiGraphics, ResourceLocation texture, int x, int y, int width, int height) {
+      GuiGraphics guiGraphics, Identifier texture, int x, int y, int width, int height) {
     float targetAspect = width / (float) height;
     int regionWidth = ASPECT_WIDTH;
     int regionHeight = ASPECT_HEIGHT;
@@ -61,31 +62,32 @@ public class BannerTextures {
       regionWidth = Math.round(ASPECT_HEIGHT * targetAspect);
     }
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         texture,
         x,
         y,
-        width,
-        height,
         (ASPECT_WIDTH - regionWidth) / 2f,
         (ASPECT_HEIGHT - regionHeight) / 2f,
+        width,
+        height,
         regionWidth,
         regionHeight,
         ASPECT_WIDTH,
         ASPECT_HEIGHT);
   }
 
-  private static ResourceLocation location(String name) {
+  private static Identifier location(String name) {
     if (name == null || name.isEmpty()) {
       return null;
     }
 
     int separator = name.indexOf(':');
     String namespace = separator < 0 ? Constants.MOD_ID : name.substring(0, separator);
-    return ResourceLocation.tryParse(
+    return Identifier.tryParse(
         namespace + ":" + FOLDER + name.substring(separator + 1) + ".png");
   }
 
-  private static boolean exists(ResourceLocation location) {
+  private static boolean exists(Identifier location) {
     return Minecraft.getInstance().getResourceManager().getResource(location).isPresent();
   }
 }

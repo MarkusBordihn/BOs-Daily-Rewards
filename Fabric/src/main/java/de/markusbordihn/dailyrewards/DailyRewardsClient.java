@@ -30,6 +30,7 @@ import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -51,6 +52,7 @@ public class DailyRewardsClient implements ClientModInitializer {
           }
         });
 
+    KeyMapping.Category.register(ClientKeyMappings.CATEGORY.id());
     KeyBindingHelper.registerKeyBinding(ClientKeyMappings.OPEN_REWARD_SCREEN);
     ClientTickEvents.END_CLIENT_TICK.register(ClientKeyMappings::handleClientTick);
     ScreenEvents.AFTER_INIT.register(

@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -50,28 +49,28 @@ public record TrackEditorData(
 
   public static TrackEditorData parse(CompoundTag payload) {
     List<TrackInfo> tracks = new ArrayList<>();
-    ListTag trackList = payload.getList(NetworkMessages.KEY_TRACKS, Tag.TAG_COMPOUND);
+    ListTag trackList = payload.getListOrEmpty(NetworkMessages.KEY_TRACKS);
     for (int index = 0; index < trackList.size(); index++) {
-      tracks.add(TrackInfo.parse(trackList.getCompound(index)));
+      tracks.add(TrackInfo.parse(trackList.getCompoundOrEmpty(index)));
     }
-    int firstDay = payload.getInt("FirstDay");
+    int firstDay = payload.getIntOr("FirstDay", 0);
     List<EditorDay> days = new ArrayList<>();
-    ListTag dayList = payload.getList("Days", Tag.TAG_COMPOUND);
+    ListTag dayList = payload.getListOrEmpty("Days");
     for (int index = 0; index < dayList.size(); index++) {
-      days.add(EditorDay.parse(firstDay + index, dayList.getCompound(index)));
+      days.add(EditorDay.parse(firstDay + index, dayList.getCompoundOrEmpty(index)));
     }
     return new TrackEditorData(
-        payload.getString(NetworkMessages.KEY_TRACK),
-        payload.getInt("Month"),
-        payload.getInt("Page"),
-        Math.max(1, payload.getInt("Pages")),
-        payload.getInt("DayCount"),
+        payload.getStringOr(NetworkMessages.KEY_TRACK, ""),
+        payload.getIntOr("Month", 0),
+        payload.getIntOr("Page", 0),
+        Math.max(1, payload.getIntOr("Pages", 0)),
+        payload.getIntOr("DayCount", 0),
         firstDay,
-        TrackType.parse(payload.getString("Type"), TrackType.MONTHLY),
-        payload.getBoolean("Shuffle"),
-        payload.getBoolean("Enforced"),
-        payload.getString("Source"),
-        payload.getString("Revision"),
+        TrackType.parse(payload.getStringOr("Type", ""), TrackType.MONTHLY),
+        payload.getBooleanOr("Shuffle", false),
+        payload.getBooleanOr("Enforced", false),
+        payload.getStringOr("Source", ""),
+        payload.getStringOr("Revision", ""),
         List.copyOf(tracks),
         List.copyOf(days));
   }
@@ -95,12 +94,12 @@ public record TrackEditorData(
 
     static TrackInfo parse(CompoundTag tag) {
       return new TrackInfo(
-          tag.getString("Id"),
-          ClientRewardData.parseComponent(tag.getString("Title")),
-          ClientRewardData.parseItemStack(tag.getCompound("Icon")),
-          tag.getBoolean("Enabled"),
-          tag.getBoolean("Enforced"),
-          TrackType.parse(tag.getString("Type"), TrackType.MONTHLY));
+          tag.getStringOr("Id", ""),
+          ClientRewardData.parseComponent(tag.getStringOr("Title", "")),
+          ClientRewardData.parseItemStack(tag.getCompoundOrEmpty("Icon")),
+          tag.getBooleanOr("Enabled", false),
+          tag.getBooleanOr("Enforced", false),
+          TrackType.parse(tag.getStringOr("Type", ""), TrackType.MONTHLY));
     }
   }
 
@@ -108,11 +107,12 @@ public record TrackEditorData(
 
     static EditorDay parse(int index, CompoundTag tag) {
       List<EditorEntry> entries = new ArrayList<>();
-      ListTag entryList = tag.getList("Entries", Tag.TAG_COMPOUND);
+      ListTag entryList = tag.getListOrEmpty("Entries");
       for (int entryIndex = 0; entryIndex < entryList.size(); entryIndex++) {
-        entries.add(EditorEntry.parse(entryList.getCompound(entryIndex)));
+        entries.add(EditorEntry.parse(entryList.getCompoundOrEmpty(entryIndex)));
       }
-      return new EditorDay(index, Source.parse(tag.getString("Source")), List.copyOf(entries));
+      return new EditorDay(
+          index, Source.parse(tag.getStringOr("Source", "")), List.copyOf(entries));
     }
 
     public boolean isEditable() {
@@ -129,11 +129,11 @@ public record TrackEditorData(
 
     static EditorEntry parse(CompoundTag tag) {
       return new EditorEntry(
-          ClientRewardData.parseItemStack(tag.getCompound("Item")),
-          RewardType.parse(tag.getString("Type")),
-          tag.getInt("Count"),
-          RewardRarity.parse(tag.getString("Rarity")),
-          ClientRewardData.parseLines(tag.getList("Lines", Tag.TAG_STRING)));
+          ClientRewardData.parseItemStack(tag.getCompoundOrEmpty("Item")),
+          RewardType.parse(tag.getStringOr("Type", "")),
+          tag.getIntOr("Count", 0),
+          RewardRarity.parse(tag.getStringOr("Rarity", "")),
+          ClientRewardData.parseLines(tag.getListOrEmpty("Lines")));
     }
   }
 

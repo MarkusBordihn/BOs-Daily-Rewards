@@ -17,24 +17,16 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-
-package de.markusbordihn.dailyrewards.gametest;
+package de.markusbordihn.dailyrewards.gametest.forge;
 
 import de.markusbordihn.dailyrewards.Constants;
-import net.minecraft.gametest.framework.GameTest;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.neoforged.fml.ModList;
-import net.neoforged.neoforge.gametest.GameTestHolder;
-import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 
-@GameTestHolder(Constants.MOD_ID)
-@PrefixGameTestTemplate(false)
-public class SmokeTest {
+@Mod(Constants.MOD_ID + "_gametest")
+public final class GameTestMod {
 
-  @GameTest(template = "gametest.3x3x3")
-  public void modIsLoaded(GameTestHelper helper) {
-    helper.assertTrue(
-        ModList.get().isLoaded(Constants.MOD_ID), Constants.MOD_ID + " is not loaded");
-    helper.succeed();
+  public GameTestMod(FMLJavaModLoadingContext context) {
+    ModGameTests.register(context.getModBusGroup());
   }
 }

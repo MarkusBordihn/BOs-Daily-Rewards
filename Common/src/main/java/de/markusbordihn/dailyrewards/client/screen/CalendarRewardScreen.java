@@ -27,6 +27,7 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 public class CalendarRewardScreen extends RewardScreen {
@@ -67,15 +68,28 @@ public class CalendarRewardScreen extends RewardScreen {
   @Override
   protected void renderPanel(GuiGraphics guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
-    guiGraphics.blit(GuiSprites.CALENDAR, this.leftPos, this.topPos, 0, 0, WIDTH, footerTop);
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.CALENDAR,
+        this.leftPos,
+        this.topPos,
+        0,
+        0,
+        WIDTH,
+        footerTop,
+        256,
+        256);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.CALENDAR,
         this.leftPos,
         this.topPos + footerTop,
         0,
         HEIGHT - FOOTER_HEIGHT,
         WIDTH,
-        FOOTER_HEIGHT);
+        FOOTER_HEIGHT,
+        256,
+        256);
   }
 
   private int rows() {
@@ -125,25 +139,31 @@ public class CalendarRewardScreen extends RewardScreen {
             default -> GuiSprites.CELL_NORMAL;
           };
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           x,
           y,
           cellU,
           GuiSprites.CELL_Y,
           GuiSprites.CELL_WIDTH,
-          GuiSprites.CELL_HEIGHT);
+          GuiSprites.CELL_HEIGHT,
+          256,
+          256);
       boolean hovered =
           ScreenInput.isInside(mouseX, mouseY, x, y, GuiSprites.CELL_WIDTH, GuiSprites.CELL_HEIGHT);
       GuiSprites.number(guiGraphics, x + 3, y + 3, day.index() + 1, false);
       if (day.hasMilestone()) {
         guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED,
             GuiSprites.WIDGETS,
             x + GuiSprites.CELL_WIDTH - 12,
             y + 2,
             GuiSprites.BADGE_X,
             GuiSprites.TAB_Y,
             GuiSprites.BADGE_SIZE,
-            GuiSprites.BADGE_SIZE);
+            GuiSprites.BADGE_SIZE,
+            256,
+            256);
       }
       this.renderDayIcon(guiGraphics, day, x + 10, y + 8);
       this.renderRarityGem(guiGraphics, day, x + 2, y + GuiSprites.CELL_HEIGHT - 9);
@@ -151,15 +171,12 @@ public class CalendarRewardScreen extends RewardScreen {
         this.renderSparkle(guiGraphics, x + 21, y + 1, day.index() * 3);
       }
       if (hovered) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, 0, 280);
         guiGraphics.fill(
             x + 1,
             y + 1,
             x + GuiSprites.CELL_WIDTH - 1,
             y + GuiSprites.CELL_HEIGHT - 1,
             0x30FFFFFF);
-        guiGraphics.pose().popPose();
       }
     }
   }

@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_debug_commands_shift_day_and_prepare_progress",
+  "environment": "daily_rewards:debug_time",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

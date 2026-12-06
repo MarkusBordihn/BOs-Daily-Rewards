@@ -19,6 +19,8 @@
 
 package de.markusbordihn.dailyrewards.gametest;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.ParseResults;
@@ -40,6 +42,7 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackRewards;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
+import de.markusbordihn.dailyrewards.network.NetworkMessages;
 import de.markusbordihn.dailyrewards.rewards.PlayerSessions;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
@@ -68,11 +71,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
@@ -84,17 +87,22 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.Connection;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.ServerOpList;
 import net.minecraft.server.players.ServerOpListEntry;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
-import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.GameType;
 import org.apache.logging.log4j.LogManager;
 
 public class RewardGameTests {
@@ -127,7 +135,7 @@ public class RewardGameTests {
         sword
             .getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
             .copyTag()
-            .getBoolean("DailyRewardsGift"),
+            .getBooleanOr("DailyRewardsGift", false),
         "Custom data of the claimed sword was lost");
 
     TrackState state = trackState(serverPlayer, track);
@@ -189,6 +197,76 @@ public class RewardGameTests {
             && problems.get(1).contains(convertedSword + "5]\"")
             && problems.get(2).contains("was ignored"),
         "Items with 1.20.1 NBT were not reported: " + problems);
+    helper.succeed();
+  }
+
+  public static void minecraft1211ItemComponentsAreConvertedAndReported(GameTestHelper helper) {
+    List<String> problems = new ArrayList<>();
+    JsonObject definition =
+        JsonParser.parseString(
+                "{\"type\":\"once\",\"days\":["
+                    + "\"minecraft:wooden_pickaxe[minecraft:enchantments="
+                    + "{levels:{\\\"minecraft:efficiency\\\":1}}]\","
+                    + "{\"item\":\"minecraft:leather_boots"
+                    + "[minecraft:dyed_color={rgb:11546150}]\"},"
+                    + "\"minecraft:diamond_sword[minecraft:damage=7]\","
+                    + "\"minecraft:stick[minecraft:damage={broken}]\"]}")
+            .getAsJsonObject();
+    JsonArray days = definition.getAsJsonArray("days");
+    days.add(
+        "minecraft:paper[minecraft:lore=['{\"text\":\"Sleep tight!\",\"color\":\"gray\"}']]");
+    days.add("minecraft:paper[minecraft:custom_name='{\"text\":\"Night Cap\"}']");
+    String plainLore = "[minecraft:lore=[\"Sleep tight!\"]]";
+    String plainName = "[minecraft:custom_name=\"{Legendary} Paper\"]";
+    days.add("minecraft:paper" + plainLore);
+    days.add("minecraft:paper" + plainName);
+    TrackDefinition track = TrackDefinition.parse("gametest_components_1211", definition, problems);
+    List<RewardEntry> entries =
+        track.rewards().days().stream().flatMap(day -> day.entries().stream()).toList();
+    helper.assertTrue(
+        entries.size() == 8
+            && "[minecraft:enchantments={\"minecraft:efficiency\":1}]"
+                .equals(entries.get(0).components())
+            && "[minecraft:dyed_color=11546150]".equals(entries.get(1).components())
+            && "[minecraft:damage=7]".equals(entries.get(2).components())
+            && "[minecraft:damage={broken}]".equals(entries.get(3).components())
+            && plainLore.equals(entries.get(6).components())
+            && plainName.equals(entries.get(7).components()),
+        "Items with 1.21.1 components were not converted: " + entries);
+    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+    List<Component> loreLines =
+        RewardItems.toItemStack(entries.get(4), registries)
+            .getOrDefault(DataComponents.LORE, ItemLore.EMPTY)
+            .lines();
+    helper.assertTrue(
+        loreLines.size() == 1
+            && loreLines.get(0).getString().equals("Sleep tight!")
+            && TextColor.fromLegacyFormat(ChatFormatting.GRAY)
+                .equals(loreLines.get(0).getStyle().getColor()),
+        "Lore with 1.21.1 JSON text was not converted: " + loreLines);
+    Component customName =
+        RewardItems.toItemStack(entries.get(5), registries).get(DataComponents.CUSTOM_NAME);
+    helper.assertTrue(
+        customName != null && customName.getString().equals("Night Cap"),
+        "Custom name with 1.21.1 JSON text was not converted: " + customName);
+    helper.assertTrue(
+        problems.size() == 4
+            && problems.get(2).contains("component syntax of Minecraft 1.21.1")
+            && problems.get(2).contains("Sleep tight!")
+            && problems.get(3).contains("Night Cap"),
+        "Items with 1.21.1 JSON text were not reported: " + problems);
+    helper.assertTrue(
+        problems.get(0).contains("component syntax of Minecraft 1.21.1")
+            && problems
+                .get(0)
+                .contains(
+                    "converted to \"minecraft:wooden_pickaxe"
+                        + "[minecraft:enchantments={\"minecraft:efficiency\":1}]\"")
+            && problems
+                .get(1)
+                .contains(
+                    "converted to \"minecraft:leather_boots[minecraft:dyed_color=11546150]\""),
+        "Items with 1.21.1 components were not reported: " + problems);
     helper.succeed();
   }
 
@@ -401,7 +479,8 @@ public class RewardGameTests {
 
     // GameTestServer.getOperatorUserPermissionLevel returns 0, so PlayerList.op grants no rights.
     ServerOpList operators = helper.getLevel().getServer().getPlayerList().getOps();
-    operators.add(new ServerOpListEntry(gameProfile, Commands.LEVEL_ADMINS, false));
+    operators.add(new ServerOpListEntry(
+        new NameAndId(gameProfile), LevelBasedPermissionSet.ADMIN, false));
     try {
       helper.assertTrue(TrackEditorService.canEdit(serverPlayer), "Admin cannot edit");
       TrackEditorService.open(serverPlayer, null, month, 0);
@@ -410,7 +489,7 @@ public class RewardGameTests {
           "Editor was not opened for an admin");
     } finally {
       TrackEditorService.close(serverPlayer);
-      operators.remove(gameProfile);
+      operators.remove(new NameAndId(gameProfile));
     }
     helper.succeed();
   }
@@ -472,10 +551,11 @@ public class RewardGameTests {
         canRunCommand(helper, playerSource, "debug time"), "Players can shift the reward time");
     helper.assertFalse(
         canRunCommand(
-            helper, playerSource.withPermission(Commands.LEVEL_GAMEMASTERS), "debug time"),
+            helper, playerSource.withPermission(LevelBasedPermissionSet.GAMEMASTER), "debug time"),
         "Game masters can shift the reward time");
     helper.assertTrue(
-        canRunCommand(helper, playerSource.withPermission(Commands.LEVEL_ADMINS), "debug time"),
+        canRunCommand(
+            helper, playerSource.withPermission(LevelBasedPermissionSet.ADMIN), "debug time"),
         "Admins cannot shift the reward time");
     helper.succeed();
   }
@@ -491,7 +571,7 @@ public class RewardGameTests {
           canRunCommand(helper, playerSource, "open"), "Players can open without permission");
       helper.assertTrue(
           canRunCommand(
-              helper, playerSource.withPermission(Commands.LEVEL_GAMEMASTERS), "claim"),
+              helper, playerSource.withPermission(LevelBasedPermissionSet.GAMEMASTER), "claim"),
           "Game masters cannot claim with allowPlayerCommand=false");
 
       DailyRewardsConfig.allowPlayerCommand = true;
@@ -528,12 +608,13 @@ public class RewardGameTests {
         RewardManager.isEligible(otherPlayer, staffTrack, today), "Player without op is eligible");
     GameProfile gameProfile = otherPlayer.getGameProfile();
     ServerOpList operators = helper.getLevel().getServer().getPlayerList().getOps();
-    operators.add(new ServerOpListEntry(gameProfile, Commands.LEVEL_GAMEMASTERS, false));
+    operators.add(new ServerOpListEntry(
+            new NameAndId(gameProfile), LevelBasedPermissionSet.GAMEMASTER, false));
     try {
       helper.assertTrue(
           RewardManager.isEligible(otherPlayer, staffTrack, today), "Game master is not eligible");
     } finally {
-      operators.remove(gameProfile);
+      operators.remove(new NameAndId(gameProfile));
     }
     helper.succeed();
   }
@@ -678,7 +759,8 @@ public class RewardGameTests {
       helper.assertTrue(
           LegacyDataMigrator.migrate(dataFolder, data) == 0, "5.x player data was imported twice");
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to write 5.x test data: " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to write 5.x test data: " + exception), 0);
     } finally {
       deleteFolder(dataFolder);
     }
@@ -707,7 +789,7 @@ public class RewardGameTests {
         serverPlayer.totalExperience == 50,
         "Experience reward is missing: " + serverPlayer.totalExperience);
     helper.assertTrue(
-        serverPlayer.getInventory().items.stream()
+        serverPlayer.getInventory().getNonEquipmentItems().stream()
             .anyMatch(itemStack -> !itemStack.isEmpty() && !itemStack.is(Items.EMERALD)),
         "Loot table reward is missing");
     helper.assertTrue(
@@ -726,7 +808,7 @@ public class RewardGameTests {
       for (String mode :
           List.of(DailyRewardsConfig.FULL_INVENTORY_KEEP, DailyRewardsConfig.FULL_INVENTORY_DROP)) {
         ServerPlayer serverPlayer = createMockPlayer(helper);
-        List<ItemStack> inventory = serverPlayer.getInventory().items;
+        List<ItemStack> inventory = serverPlayer.getInventory().getNonEquipmentItems();
         for (int slot = 0; slot < inventory.size(); slot++) {
           inventory.set(slot, new ItemStack(Items.STONE, 64));
         }
@@ -772,6 +854,36 @@ public class RewardGameTests {
     helper.succeed();
   }
 
+  public static void networkItemsAndTextsSurviveTheRoundTrip(GameTestHelper helper) {
+    HolderLookup.Provider registries = helper.getLevel().registryAccess();
+    ItemStack itemStack = new ItemStack(Items.DIAMOND_SWORD, 2);
+    itemStack.set(DataComponents.DAMAGE, 7);
+    itemStack.set(DataComponents.CUSTOM_NAME, Component.literal("Old Sword"));
+
+    ItemStack received =
+        NetworkMessages.parseItemStack(
+            (CompoundTag) NetworkMessages.saveItemStack(itemStack, registries), registries);
+    helper.assertTrue(
+        ItemStack.matches(itemStack, received), "Item changed on the way: " + received);
+    helper.assertTrue(
+        NetworkMessages.parseItemStack(
+                (CompoundTag) NetworkMessages.saveItemStack(ItemStack.EMPTY, registries),
+                registries)
+            .isEmpty(),
+        "An empty item did not stay empty");
+    helper.assertTrue(
+        NetworkMessages.parseItemStack(new CompoundTag(), registries).isEmpty(),
+        "An empty tag is not an empty item");
+
+    Component text = Component.literal("Day 5").withStyle(ChatFormatting.GOLD);
+    helper.assertTrue(
+        text.equals(
+            NetworkMessages.componentFromJson(
+                NetworkMessages.componentToJson(text, registries), registries)),
+        "Text changed on the way: " + NetworkMessages.componentToJson(text, registries));
+    helper.succeed();
+  }
+
   public static void managementCommandsNeedOperatorLevel(GameTestHelper helper) {
     List<String> gameMasterCommands =
         List.of("tracks", "preview", "show @s", "reward list @s", "test calendar");
@@ -792,8 +904,9 @@ public class RewardGameTests {
             "backup list",
             "debug join @s");
     CommandSourceStack playerSource = createMockPlayer(helper).createCommandSourceStack();
-    CommandSourceStack gameMasterSource = playerSource.withPermission(Commands.LEVEL_GAMEMASTERS);
-    CommandSourceStack adminSource = playerSource.withPermission(Commands.LEVEL_ADMINS);
+    CommandSourceStack gameMasterSource = playerSource.withPermission(
+        LevelBasedPermissionSet.GAMEMASTER);
+    CommandSourceStack adminSource = playerSource.withPermission(LevelBasedPermissionSet.ADMIN);
     for (String command : gameMasterCommands) {
       helper.assertFalse(
           canRunCommand(helper, playerSource, command), "Players can run /" + command);
@@ -826,6 +939,7 @@ public class RewardGameTests {
         new Connection(PacketFlow.SERVERBOUND),
         serverPlayer,
         cookie);
+    serverPlayer.setGameMode(GameType.SURVIVAL);
     return serverPlayer;
   }
 
@@ -869,27 +983,28 @@ public class RewardGameTests {
     String resource = "/presets/" + Constants.MOD_ID + "/" + preset + "/" + file + ".json";
     try (InputStream inputStream = RewardGameTests.class.getResourceAsStream(resource)) {
       if (inputStream == null) {
-        throw new GameTestAssertException("Missing preset " + resource);
+        throw new GameTestAssertException(Component.literal("Missing preset " + resource), 0);
       }
       try (Reader reader = new InputStreamReader(inputStream, StandardCharsets.UTF_8)) {
         List<String> problems = new ArrayList<>();
         TrackDefinition track =
             TrackDefinition.parse(id, JsonParser.parseReader(reader).getAsJsonObject(), problems);
         if (!problems.isEmpty()) {
-          throw new GameTestAssertException("Preset " + resource + " has problems: " + problems);
+          throw new GameTestAssertException(
+              Component.literal("Preset " + resource + " has problems: " + problems), 0);
         }
         return track;
       }
     } catch (IOException exception) {
-      throw new GameTestAssertException("Unable to read preset " + resource + ": " + exception);
+      throw new GameTestAssertException(
+          Component.literal("Unable to read preset " + resource + ": " + exception), 0);
     }
   }
 
-  static void writeSavedData(
-      Path dataFolder, String fileId, SavedData savedData, HolderLookup.Provider registries)
+  static void writeSavedData(Path dataFolder, String fileId, CompoundTag savedDataTag)
       throws IOException {
     CompoundTag fileTag = new CompoundTag();
-    fileTag.put("data", savedData.save(new CompoundTag(), registries));
+    fileTag.put("data", savedDataTag);
     NbtUtils.addCurrentDataVersion(fileTag);
     NbtIo.writeCompressed(fileTag, dataFolder.resolve(fileId + ".dat"));
   }
@@ -913,7 +1028,7 @@ public class RewardGameTests {
   }
 
   static ItemStack findItem(ServerPlayer serverPlayer, Item item) {
-    for (ItemStack itemStack : serverPlayer.getInventory().items) {
+    for (ItemStack itemStack : serverPlayer.getInventory().getNonEquipmentItems()) {
       if (itemStack.is(item)) {
         return itemStack;
       }

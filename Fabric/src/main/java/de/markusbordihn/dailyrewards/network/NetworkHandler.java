@@ -37,7 +37,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 public class NetworkHandler implements NetworkHandlerInterface {
@@ -129,7 +129,7 @@ public class NetworkHandler implements NetworkHandlerInterface {
   }
 
   @Override
-  public boolean canSendToServer(ResourceLocation messageId) {
+  public boolean canSendToServer(Identifier messageId) {
     return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT
         && ClientPlayNetworking.canSend(messageId);
   }

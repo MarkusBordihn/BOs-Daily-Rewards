@@ -34,6 +34,9 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.permissions.PermissionSet;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -94,11 +97,16 @@ public class Command {
   }
 
   public static boolean canUseGameMasterCommands(CommandSourceStack source) {
-    return source.hasPermission(Commands.LEVEL_GAMEMASTERS);
+    return Commands.LEVEL_GAMEMASTERS.check(source.permissions());
   }
 
   public static boolean canUseAdminCommands(CommandSourceStack source) {
-    return source.hasPermission(Commands.LEVEL_ADMINS);
+    return Commands.LEVEL_ADMINS.check(source.permissions());
+  }
+
+  public static boolean hasPermissionLevel(PermissionSet permissions, int permissionLevel) {
+    return permissions.hasPermission(
+        new Permission.HasCommandLevel(PermissionLevel.byId(permissionLevel)));
   }
 
   public static TrackDefinition getTrackOrSendFailure(CommandSourceStack source, String trackId) {

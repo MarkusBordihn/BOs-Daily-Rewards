@@ -26,13 +26,13 @@ import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 
 public record ClientHelloMessage(int protocol) implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "hello");
+  public static final Identifier MESSAGE_ID =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "hello");
   public static final CustomPacketPayload.Type<ClientHelloMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
   public static final StreamCodec<RegistryFriendlyByteBuf, ClientHelloMessage> STREAM_CODEC =
@@ -48,7 +48,7 @@ public record ClientHelloMessage(int protocol) implements NetworkMessageRecord {
   }
 
   @Override
-  public ResourceLocation id() {
+  public Identifier id() {
     return MESSAGE_ID;
   }
 
@@ -62,7 +62,7 @@ public record ClientHelloMessage(int protocol) implements NetworkMessageRecord {
     if (this.protocol != NetworkMessages.PROTOCOL_VERSION) {
       log.warn(
           "Player {} uses network protocol {} instead of {}, using chat fallback.",
-          serverPlayer.getGameProfile().getName(),
+          serverPlayer.getGameProfile().name(),
           this.protocol,
           NetworkMessages.PROTOCOL_VERSION);
       return;

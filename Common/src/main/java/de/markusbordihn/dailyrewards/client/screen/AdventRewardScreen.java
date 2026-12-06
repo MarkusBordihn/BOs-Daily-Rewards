@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 public class AdventRewardScreen extends RewardScreen {
@@ -130,15 +131,28 @@ public class AdventRewardScreen extends RewardScreen {
   @Override
   protected void renderPanel(GuiGraphics guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
-    guiGraphics.blit(GuiSprites.ADVENT, this.leftPos, this.topPos, 0, 0, WIDTH, footerTop);
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.ADVENT,
+        this.leftPos,
+        this.topPos,
+        0,
+        0,
+        WIDTH,
+        footerTop,
+        256,
+        256);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.ADVENT,
         this.leftPos,
         this.topPos + footerTop,
         0,
         HEIGHT - FOOTER_HEIGHT,
         WIDTH,
-        FOOTER_HEIGHT);
+        FOOTER_HEIGHT,
+        256,
+        256);
   }
 
   @Override
@@ -154,43 +168,94 @@ public class AdventRewardScreen extends RewardScreen {
       switch (day.state()) {
         case CLAIMABLE -> {
           guiGraphics.blit(
-              GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_OPEN_CLAIMABLE, GuiSprites.DOOR_Y, 28, 28);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.WIDGETS,
+              x,
+              y,
+              GuiSprites.DOOR_OPEN_CLAIMABLE,
+              GuiSprites.DOOR_Y,
+              28,
+              28,
+              256,
+              256);
           this.renderDayIcon(guiGraphics, day, x + 8, y + 6);
           this.renderRarityGem(guiGraphics, day, x + 2, y + 19);
           this.renderSparkle(guiGraphics, x + 20, y + 2, position * 7);
         }
         case CLAIMED, SKIPPED, UNLOCKED -> {
           guiGraphics.blit(
-              GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_OPEN, GuiSprites.DOOR_Y, 28, 28);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.WIDGETS,
+              x,
+              y,
+              GuiSprites.DOOR_OPEN,
+              GuiSprites.DOOR_Y,
+              28,
+              28,
+              256,
+              256);
           this.renderDayIcon(guiGraphics, day, x + 8, y + 6);
           this.renderRarityGem(guiGraphics, day, x + 2, y + 19);
         }
         case EMPTY ->
             guiGraphics.blit(
-                GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_OPEN, GuiSprites.DOOR_Y, 28, 28);
+                RenderPipelines.GUI_TEXTURED,
+                GuiSprites.WIDGETS,
+                x,
+                y,
+                GuiSprites.DOOR_OPEN,
+                GuiSprites.DOOR_Y,
+                28,
+                28,
+                256,
+                256);
         case MISSED -> {
           guiGraphics.blit(
-              GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_BOARDED, GuiSprites.DOOR_Y, 28, 28);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.WIDGETS,
+              x,
+              y,
+              GuiSprites.DOOR_BOARDED,
+              GuiSprites.DOOR_Y,
+              28,
+              28,
+              256,
+              256);
           this.renderBoardedDoorNumber(guiGraphics, day, x, y);
         }
         case TODAY -> {
           guiGraphics.blit(
-              GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_TODAY, GuiSprites.DOOR_Y, 28, 28);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.WIDGETS,
+              x,
+              y,
+              GuiSprites.DOOR_TODAY,
+              GuiSprites.DOOR_Y,
+              28,
+              28,
+              256,
+              256);
           this.renderDoorNumber(guiGraphics, day, x, y);
           this.renderSpecialDoorStar(guiGraphics, day, x, y);
         }
         default -> {
           guiGraphics.blit(
-              GuiSprites.WIDGETS, x, y, GuiSprites.DOOR_CLOSED, GuiSprites.DOOR_Y, 28, 28);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.WIDGETS,
+              x,
+              y,
+              GuiSprites.DOOR_CLOSED,
+              GuiSprites.DOOR_Y,
+              28,
+              28,
+              256,
+              256);
           this.renderDoorNumber(guiGraphics, day, x, y);
           this.renderSpecialDoorStar(guiGraphics, day, x, y);
         }
       }
       if (ScreenInput.isInside(mouseX, mouseY, x, y, 28, 28)) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, 0, 280);
         guiGraphics.fill(x + 2, y + 2, x + 26, y + 26, 0x28FFFFFF);
-        guiGraphics.pose().popPose();
       }
     }
   }
@@ -208,13 +273,16 @@ public class AdventRewardScreen extends RewardScreen {
     }
 
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.WIDGETS,
         x + 2,
         y + 18,
         GuiSprites.DOOR_STAR_X,
         GuiSprites.CLASSIC_MARKER_Y,
         GuiSprites.DOOR_STAR_SIZE,
-        GuiSprites.DOOR_STAR_SIZE);
+        GuiSprites.DOOR_STAR_SIZE,
+        256,
+        256);
   }
 
   private void renderBoardedDoorNumber(GuiGraphics guiGraphics, Day day, int x, int y) {

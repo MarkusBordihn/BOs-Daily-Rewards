@@ -26,11 +26,12 @@ import de.markusbordihn.dailyrewards.data.track.TrackStore;
 import java.util.List;
 import java.util.Map;
 import java.util.function.UnaryOperator;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -38,6 +39,12 @@ public class TrackSavedData extends SavedData {
 
   public static final String FILE_ID = Constants.MOD_ID + "_tracks";
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  public static final SavedDataType<TrackSavedData> TYPE =
+      new SavedDataType<>(
+          FILE_ID,
+          TrackSavedData::new,
+          CompoundTag.CODEC.xmap(TrackSavedData::load, data -> data.save(new CompoundTag())),
+          DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
 
   private TrackStore store;
 
@@ -50,14 +57,10 @@ public class TrackSavedData extends SavedData {
   }
 
   public static TrackSavedData get(MinecraftServer server) {
-    return server.overworld().getDataStorage().computeIfAbsent(factory(), FILE_ID);
+    return server.overworld().getDataStorage().computeIfAbsent(TYPE);
   }
 
-  public static SavedData.Factory<TrackSavedData> factory() {
-    return new SavedData.Factory<>(TrackSavedData::new, TrackSavedData::load, null);
-  }
-
-  public static TrackSavedData load(CompoundTag compoundTag, HolderLookup.Provider registries) {
+  public static TrackSavedData load(CompoundTag compoundTag) {
     TrackSavedData data =
         new TrackSavedData(
             TrackStore.codec(ItemStorage.codecFor(compoundTag))
@@ -70,8 +73,7 @@ public class TrackSavedData extends SavedData {
     return data;
   }
 
-  @Override
-  public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider registries) {
+  public CompoundTag save(CompoundTag compoundTag) {
     TrackStore.codec(ItemStorage.currentCodec())
         .encodeStart(NbtOps.INSTANCE, this.store)
         .resultOrPartial(error -> log.error("Unable to save {}: {}", FILE_ID, error))

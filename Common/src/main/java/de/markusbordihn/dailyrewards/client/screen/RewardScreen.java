@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dailyrewards.client.screen;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientNetworkHandler;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Day;
@@ -46,11 +45,13 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 
@@ -59,7 +60,7 @@ public abstract class RewardScreen extends Screen {
   protected static final int TEXT_COLOR = Constants.FONT_COLOR_DARK_GRAY;
   private static final int MAX_OLDER_REWARDS_TOOLTIP = 8;
   protected static final int TEXT_LIGHT = Constants.FONT_COLOR_WHITE;
-  protected static final int TEXT_GOLD = 0xFFD24A;
+  protected static final int TEXT_GOLD = 0xFFFFD24A;
   private static final int TAB_SPACING = 30;
   private static final int SIDE_BUTTON_SIZE = 20;
   protected static final int SIDE_BUTTON_GAP = 4;
@@ -76,7 +77,7 @@ public abstract class RewardScreen extends Screen {
   protected Button claimAllButton;
   protected Button styleButton;
   protected Button editorButton;
-  private ResourceLocation headerBanner;
+  private Identifier headerBanner;
 
   protected RewardScreen(ScreenStyle style, ClientRewardData data, Track track) {
     super(track.title());
@@ -135,7 +136,7 @@ public abstract class RewardScreen extends Screen {
   public void update(ClientRewardData newData, Track newTrack) {
     boolean hadTabs = this.hasTabs();
     int previousPanelHeight = this.panelHeight();
-    ResourceLocation previousHeaderBanner = this.headerBanner;
+    Identifier previousHeaderBanner = this.headerBanner;
     boolean trackChanged = !newTrack.id().equals(this.track.id());
     this.data = newData;
     this.track = newTrack;
@@ -147,7 +148,7 @@ public abstract class RewardScreen extends Screen {
             || previousPanelHeight != this.panelHeight()
             || !Objects.equals(previousHeaderBanner, this.findHeaderBanner());
     if (layoutChanged && this.minecraft != null) {
-      this.init(this.minecraft, this.width, this.height);
+      this.init(this.width, this.height);
     } else {
       this.updateButtons();
     }
@@ -249,7 +250,7 @@ public abstract class RewardScreen extends Screen {
     }
   }
 
-  private ResourceLocation findHeaderBanner() {
+  private Identifier findHeaderBanner() {
     if (!this.showsHeaderBanner()
         || this.height < this.centeredPanelHeight() + HEADER_BANNER_HEIGHT + HEADER_BANNER_MIN_MARGIN) {
       return null;
@@ -273,7 +274,7 @@ public abstract class RewardScreen extends Screen {
   private boolean canOpenEditor() {
     Minecraft minecraft = Minecraft.getInstance();
     return minecraft.player != null
-        && minecraft.player.hasPermissions(Commands.LEVEL_ADMINS)
+        && Commands.LEVEL_ADMINS.check(minecraft.player.permissions())
         && ClientNetworkHandler.canOpenTrackEditor();
   }
 
@@ -300,7 +301,6 @@ public abstract class RewardScreen extends Screen {
   public void renderBackground(
       GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-    RenderSystem.enableBlend();
     this.renderTabs(guiGraphics, false);
     this.renderHeaderBanner(guiGraphics);
     this.renderPanel(guiGraphics);
@@ -374,36 +374,42 @@ public abstract class RewardScreen extends Screen {
   private void renderTab(GuiGraphics guiGraphics, Track tabTrack, int x, boolean active) {
     if (active) {
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           x,
           this.tabBaseY() - 25,
           GuiSprites.TAB_ACTIVE_X,
           GuiSprites.TAB_Y,
           GuiSprites.TAB_WIDTH,
-          GuiSprites.TAB_ACTIVE_HEIGHT);
+          GuiSprites.TAB_ACTIVE_HEIGHT,
+          256,
+          256);
     } else {
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           x,
           this.tabBaseY() - 24,
           GuiSprites.TAB_INACTIVE_X,
           GuiSprites.TAB_Y,
           GuiSprites.TAB_WIDTH,
-          GuiSprites.TAB_INACTIVE_HEIGHT);
+          GuiSprites.TAB_INACTIVE_HEIGHT,
+          256,
+          256);
     }
     guiGraphics.renderItem(tabTrack.icon(), x + 6, this.tabBaseY() - (active ? 19 : 17));
     if (tabTrack.countClaimable() > 0) {
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 300);
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.WIDGETS,
           x + 19,
           this.tabBaseY() - 27,
           GuiSprites.BADGE_X,
           GuiSprites.TAB_Y,
           GuiSprites.BADGE_SIZE,
-          GuiSprites.BADGE_SIZE);
-      guiGraphics.pose().popPose();
+          GuiSprites.BADGE_SIZE,
+          256,
+          256);
     }
   }
 
@@ -491,7 +497,7 @@ public abstract class RewardScreen extends Screen {
   private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
     List<Component> lines = this.getHoveredTooltip(mouseX, mouseY);
     if (!lines.isEmpty()) {
-      guiGraphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+      guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
     }
   }
 
@@ -682,10 +688,7 @@ public abstract class RewardScreen extends Screen {
         return;
       }
       default -> {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, 0, 200);
         GuiSprites.rarityGem(guiGraphics, x, y, day.rarity());
-        guiGraphics.pose().popPose();
       }
     }
   }
@@ -698,45 +701,39 @@ public abstract class RewardScreen extends Screen {
     guiGraphics.renderItem(itemStack, x, y);
     guiGraphics.renderItemDecorations(this.font, itemStack, x, y);
     if (dimmed) {
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 250);
       guiGraphics.fill(x, y, x + 16, y + 16, 0x88606060);
-      guiGraphics.pose().popPose();
     }
   }
 
   protected void overlayIcon(GuiGraphics guiGraphics, int x, int y, int iconX) {
-    guiGraphics.pose().pushPose();
-    guiGraphics.pose().translate(0, 0, 260);
     GuiSprites.icon(guiGraphics, x, y, iconX);
-    guiGraphics.pose().popPose();
   }
 
   protected void renderSparkle(GuiGraphics guiGraphics, int x, int y, int phase) {
-    guiGraphics.pose().pushPose();
-    guiGraphics.pose().translate(0, 0, 270);
     boolean frameA = ((this.ticks + phase) / 8) % 2 == 0;
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.WIDGETS,
         x,
         y,
         frameA ? GuiSprites.SPARKLE_A : GuiSprites.SPARKLE_B,
         GuiSprites.ICON_Y,
         7,
-        7);
-    guiGraphics.pose().popPose();
+        7,
+        256,
+        256);
   }
 
   protected void blit(
       GuiGraphics guiGraphics,
-      ResourceLocation texture,
+      Identifier texture,
       int x,
       int y,
       int u,
       int v,
       int width,
       int height) {
-    guiGraphics.blit(texture, x, y, u, v, width, height);
+    guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, 256, 256);
   }
 
   public static String monthName(int month) {
@@ -754,7 +751,10 @@ public abstract class RewardScreen extends Screen {
   }
 
   @Override
-  public boolean mouseClicked(double mouseX, double mouseY, int button) {
+  public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    double mouseX = event.x();
+    double mouseY = event.y();
+    int button = event.button();
     if (button == 0) {
       Track selected = this.getTabAt(mouseX, mouseY);
       if (selected != null) {
@@ -773,6 +773,6 @@ public abstract class RewardScreen extends Screen {
         return true;
       }
     }
-    return super.mouseClicked(mouseX, mouseY, button);
+    return super.mouseClicked(event, doubleClick);
   }
 }

@@ -21,6 +21,7 @@ package de.markusbordihn.dailyrewards.client;
 
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.network.NetworkHandler;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
@@ -29,10 +30,10 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Constants.MOD_ID, value = Dist.CLIENT)
 public class ClientEventHandler {
 
   private ClientEventHandler() {}
@@ -45,10 +46,8 @@ public class ClientEventHandler {
   }
 
   @SubscribeEvent
-  public static void handleClientTickEvent(TickEvent.ClientTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
-      ClientKeyMappings.handleClientTick(Minecraft.getInstance());
-    }
+  public static void handleClientTickEvent(TickEvent.ClientTickEvent.Post event) {
+    ClientKeyMappings.handleClientTick(Minecraft.getInstance());
   }
 
   @SubscribeEvent
@@ -69,17 +68,9 @@ public class ClientEventHandler {
     InventoryButton.updateAll(event.getScreen());
   }
 
-  @Mod.EventBusSubscriber(
-      modid = Constants.MOD_ID,
-      value = Dist.CLIENT,
-      bus = Mod.EventBusSubscriber.Bus.MOD)
-  public static class ModEvents {
-
-    private ModEvents() {}
-
-    @SubscribeEvent
-    public static void handleRegisterKeyMappingsEvent(RegisterKeyMappingsEvent event) {
-      event.register(ClientKeyMappings.OPEN_REWARD_SCREEN);
-    }
+  @SubscribeEvent
+  public static void handleRegisterKeyMappingsEvent(RegisterKeyMappingsEvent event) {
+    KeyMapping.Category.register(ClientKeyMappings.CATEGORY.id());
+    event.register(ClientKeyMappings.OPEN_REWARD_SCREEN);
   }
 }

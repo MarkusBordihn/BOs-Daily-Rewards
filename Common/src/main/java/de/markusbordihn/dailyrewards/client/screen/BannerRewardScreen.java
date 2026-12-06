@@ -31,8 +31,9 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public class BannerRewardScreen extends RewardScreen {
 
@@ -65,7 +66,7 @@ public class BannerRewardScreen extends RewardScreen {
   private static final int PAGE_BUTTON_WIDTH = 14;
   private static final int PAGE_BUTTON_HEIGHT = 20;
 
-  private ResourceLocation banner;
+  private Identifier banner;
   private int pageStart = -1;
   private boolean pagedManually = false;
   private Button previousPageButton;
@@ -235,6 +236,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitPanel(GuiGraphics guiGraphics, int y, int v, int height) {
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.BANNER,
         this.leftPos,
         this.topPos + y,
@@ -284,6 +286,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitTile(GuiGraphics guiGraphics, int x, int y, int u, int v) {
     guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
         GuiSprites.BANNER,
         x,
         y,

@@ -34,7 +34,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -51,19 +50,22 @@ public class ClientRewardData {
 
   private ClientRewardData(CompoundTag payload) {
     this.receivedAt = System.currentTimeMillis();
-    this.selectedTrack = payload.getString(NetworkMessages.KEY_TRACK);
-    this.allowSwitch = payload.getBoolean(NetworkMessages.KEY_ALLOW_SWITCH);
-    this.forcedStyle = ScreenStyle.parse(payload.getString(NetworkMessages.KEY_FORCED_STYLE), null);
-    this.testStyle = ScreenStyle.parse(payload.getString(NetworkMessages.KEY_TEST_STYLE), null);
+    this.selectedTrack = payload.getStringOr(NetworkMessages.KEY_TRACK, "");
+    this.allowSwitch = payload.getBooleanOr(NetworkMessages.KEY_ALLOW_SWITCH, false);
+    this.forcedStyle =
+        ScreenStyle.parse(payload.getStringOr(NetworkMessages.KEY_FORCED_STYLE, ""), null);
+    this.testStyle =
+        ScreenStyle.parse(payload.getStringOr(NetworkMessages.KEY_TEST_STYLE, ""), null);
     this.classicView =
-        ClassicView.parse(payload.getString(NetworkMessages.KEY_CLASSIC_VIEW), ClassicView.COMPACT);
-    ListTag trackList = payload.getList(NetworkMessages.KEY_TRACKS, Tag.TAG_COMPOUND);
+        ClassicView.parse(
+            payload.getStringOr(NetworkMessages.KEY_CLASSIC_VIEW, ""), ClassicView.COMPACT);
+    ListTag trackList = payload.getListOrEmpty(NetworkMessages.KEY_TRACKS);
     for (int index = 0; index < trackList.size(); index++) {
-      this.tracks.add(new Track(trackList.getCompound(index), this.receivedAt));
+      this.tracks.add(new Track(trackList.getCompoundOrEmpty(index), this.receivedAt));
     }
-    ListTag olderList = payload.getList(NetworkMessages.KEY_OLDER, Tag.TAG_COMPOUND);
+    ListTag olderList = payload.getListOrEmpty(NetworkMessages.KEY_OLDER);
     for (int index = 0; index < olderList.size(); index++) {
-      this.olderRewards.add(new OlderReward(olderList.getCompound(index)));
+      this.olderRewards.add(new OlderReward(olderList.getCompoundOrEmpty(index)));
     }
   }
 
@@ -77,7 +79,7 @@ public class ClientRewardData {
   }
 
   static ItemStack parseItemStack(CompoundTag tag) {
-    return ItemStack.parseOptional(registries(), tag);
+    return NetworkMessages.parseItemStack(tag, registries());
   }
 
   public static Component parseComponent(String json) {
@@ -86,8 +88,7 @@ public class ClientRewardData {
     }
 
     try {
-      Component component = Component.Serializer.fromJson(json, registries());
-      return component == null ? Component.empty() : component;
+      return NetworkMessages.componentFromJson(json, registries());
     } catch (RuntimeException exception) {
       return Component.literal(json);
     }
@@ -96,7 +97,7 @@ public class ClientRewardData {
   static List<Component> parseLines(ListTag lines) {
     List<Component> result = new ArrayList<>();
     for (int index = 0; index < lines.size(); index++) {
-      result.add(parseComponent(lines.getString(index)));
+      result.add(parseComponent(lines.getStringOr(index, "")));
     }
     return result;
   }
@@ -172,34 +173,34 @@ public class ClientRewardData {
 
     Track(CompoundTag tag, long receivedAt) {
       this(
-          tag.getString("Id"),
-          parseComponent(tag.getString("Title")),
-          parseItemStack(tag.getCompound("Icon")),
-          TrackType.parse(tag.getString("Type"), TrackType.MONTHLY),
-          ScreenStyle.parse(tag.getString("Style"), ScreenStyle.CALENDAR),
-          tag.getString("Banner"),
-          MissedDayPolicy.parse(tag.getString("Missed"), MissedDayPolicy.KEEP),
-          tag.getInt("Progress"),
-          tag.getInt("Length"),
-          tag.getInt("Streak"),
-          tag.getInt("Best"),
-          tag.getInt("Total"),
-          tag.getInt("Cycles"),
-          tag.getInt("Today"),
-          tag.getInt("Year"),
-          tag.getInt("Month"),
-          tag.getInt("DayOfMonth"),
-          tag.getLong("SecondsNext"),
+          tag.getStringOr("Id", ""),
+          parseComponent(tag.getStringOr("Title", "")),
+          parseItemStack(tag.getCompoundOrEmpty("Icon")),
+          TrackType.parse(tag.getStringOr("Type", ""), TrackType.MONTHLY),
+          ScreenStyle.parse(tag.getStringOr("Style", ""), ScreenStyle.CALENDAR),
+          tag.getStringOr("Banner", ""),
+          MissedDayPolicy.parse(tag.getStringOr("Missed", ""), MissedDayPolicy.KEEP),
+          tag.getIntOr("Progress", 0),
+          tag.getIntOr("Length", 0),
+          tag.getIntOr("Streak", 0),
+          tag.getIntOr("Best", 0),
+          tag.getIntOr("Total", 0),
+          tag.getIntOr("Cycles", 0),
+          tag.getIntOr("Today", 0),
+          tag.getIntOr("Year", 0),
+          tag.getIntOr("Month", 0),
+          tag.getIntOr("DayOfMonth", 0),
+          tag.getLongOr("SecondsNext", 0L),
           receivedAt,
-          tag.getString("EventStart"),
-          tag.getString("EventEnd"),
-          parseDays(tag.getList("Days", Tag.TAG_COMPOUND)));
+          tag.getStringOr("EventStart", ""),
+          tag.getStringOr("EventEnd", ""),
+          parseDays(tag.getListOrEmpty("Days")));
     }
 
     private static List<Day> parseDays(ListTag dayList) {
       List<Day> days = new ArrayList<>();
       for (int index = 0; index < dayList.size(); index++) {
-        days.add(new Day(index, dayList.getCompound(index)));
+        days.add(new Day(index, dayList.getCompoundOrEmpty(index)));
       }
       return List.copyOf(days);
     }
@@ -246,12 +247,12 @@ public class ClientRewardData {
     Day(int index, CompoundTag tag) {
       this(
           index,
-          DayState.parse(tag.getString("State")),
-          tag.contains("Item") ? parseItemStack(tag.getCompound("Item")) : ItemStack.EMPTY,
-          parseLines(tag.getList("Lines", Tag.TAG_STRING)),
-          RewardRarity.parse(tag.getString("Rarity")),
-          tag.getInt("Milestone"),
-          tag.getBoolean("Special"),
+          DayState.parse(tag.getStringOr("State", "")),
+          tag.contains("Item") ? parseItemStack(tag.getCompoundOrEmpty("Item")) : ItemStack.EMPTY,
+          parseLines(tag.getListOrEmpty("Lines")),
+          RewardRarity.parse(tag.getStringOr("Rarity", "")),
+          tag.getIntOr("Milestone", 0),
+          tag.getBooleanOr("Special", false),
           !tag.contains("Item"));
     }
 
@@ -275,11 +276,11 @@ public class ClientRewardData {
       String track, String period, int day, ItemStack item, List<Component> lines) {
     OlderReward(CompoundTag tag) {
       this(
-          tag.getString("Track"),
-          tag.getString("Period"),
-          tag.getInt("Day"),
-          parseItemStack(tag.getCompound("Item")),
-          parseLines(tag.getList("Lines", Tag.TAG_STRING)));
+          tag.getStringOr("Track", ""),
+          tag.getStringOr("Period", ""),
+          tag.getIntOr("Day", 0),
+          parseItemStack(tag.getCompoundOrEmpty("Item")),
+          parseLines(tag.getListOrEmpty("Lines")));
     }
   }
 }

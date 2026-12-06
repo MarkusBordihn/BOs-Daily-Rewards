@@ -20,16 +20,22 @@
 
 package de.markusbordihn.dailyrewards.client;
 
+import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 
 public class NeoForgeClientNetwork {
 
   private NeoForgeClientNetwork() {}
 
-  public static boolean isServerPresent(ResourceLocation messageId) {
+  public static boolean isServerPresent(Identifier messageId) {
     ClientPacketListener connection = Minecraft.getInstance().getConnection();
     return connection != null && connection.hasChannel(messageId);
+  }
+
+  public static void sendToServer(NetworkMessageRecord message) {
+    ClientPacketDistributor.sendToServer(message);
   }
 }

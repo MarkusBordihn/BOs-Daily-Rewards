@@ -17,19 +17,17 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
  */
 
-package de.markusbordihn.dailyrewards.gametest;
+package de.markusbordihn.dailyrewards.gametest.forge;
 
 import de.markusbordihn.dailyrewards.Constants;
-import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraftforge.fml.ModList;
-import net.minecraftforge.gametest.GameTestHolder;
 
-@GameTestHolder(Constants.MOD_ID)
 public class SmokeTest {
 
-  @GameTest(template = "daily_rewards:gametest.3x3x3")
-  public void modIsLoaded(GameTestHelper helper) {
+  private SmokeTest() {}
+
+  public static void modIsLoaded(GameTestHelper helper) {
     helper.assertTrue(
         ModList.get().isLoaded(Constants.MOD_ID), Constants.MOD_ID + " is not loaded");
     helper.succeed();

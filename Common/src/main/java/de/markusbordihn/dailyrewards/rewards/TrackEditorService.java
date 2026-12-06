@@ -64,7 +64,7 @@ public class TrackEditorService {
   private TrackEditorService() {}
 
   public static boolean canEdit(ServerPlayer serverPlayer) {
-    return RewardManager.isRunning() && serverPlayer.hasPermissions(Commands.LEVEL_ADMINS);
+    return RewardManager.isRunning() && Commands.LEVEL_ADMINS.check(serverPlayer.permissions());
   }
 
   public static void open(ServerPlayer serverPlayer, String trackId, int month, int page) {
@@ -265,7 +265,7 @@ public class TrackEditorService {
 
   private static void applyChange(
       ServerPlayer serverPlayer, String trackId, UnaryOperator<TrackDefinition> change) {
-    Component error = TrackRegistry.editTrack(serverPlayer.getServer(), trackId, change);
+    Component error = TrackRegistry.editTrack(serverPlayer.level().getServer(), trackId, change);
     if (error != null) {
       sendError(serverPlayer, error);
       refresh(serverPlayer);
@@ -275,7 +275,7 @@ public class TrackEditorService {
     log.info(
         "{} {} changed track {} in the editor",
         Constants.LOG_ICON_NAME,
-        serverPlayer.getGameProfile().getName(),
+        serverPlayer.getGameProfile().name(),
         trackId);
     RewardManager.syncAllOpenScreens();
   }
@@ -348,9 +348,11 @@ public class TrackEditorService {
       CompoundTag trackTag = new CompoundTag();
       trackTag.putString("Id", track.id());
       trackTag.putString(
-          "Title", Component.Serializer.toJson(Messages.trackTitle(track), registries));
+          "Title", NetworkMessages.componentToJson(Messages.trackTitle(track), registries));
       trackTag.put(
-          "Icon", ServerNetworkHandler.trackIcon(track, registries).saveOptional(registries));
+          "Icon",
+          NetworkMessages.saveItemStack(
+              ServerNetworkHandler.trackIcon(track, registries), registries));
       trackTag.putBoolean("Enabled", track.enabled());
       trackTag.putBoolean("Enforced", TrackRegistry.isEnforced(track.id()));
       trackTag.putString("Type", track.type().id());
@@ -400,7 +402,9 @@ public class TrackEditorService {
 
   private static CompoundTag createEntryTag(RewardEntry entry, HolderLookup.Provider registries) {
     CompoundTag entryTag = new CompoundTag();
-    entryTag.put("Item", RewardItems.toDisplayStack(entry, registries).saveOptional(registries));
+    entryTag.put(
+        "Item",
+        NetworkMessages.saveItemStack(RewardItems.toDisplayStack(entry, registries), registries));
     entryTag.putString("Type", entry.type().id());
     entryTag.putInt("Count", entry.count());
     entryTag.putString("Rarity", entry.rarity().id());

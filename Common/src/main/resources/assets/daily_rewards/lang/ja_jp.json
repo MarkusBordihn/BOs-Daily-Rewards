@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "報酬トラックを編集する権限がありません。",
   "text.daily_rewards.inventory_button": "デイリー報酬",
   "key.daily_rewards.open": "デイリー報酬を開く",
-  "key.categories.daily_rewards": "デイリー報酬"
+  "key.category.daily_rewards.general": "デイリー報酬"
 }

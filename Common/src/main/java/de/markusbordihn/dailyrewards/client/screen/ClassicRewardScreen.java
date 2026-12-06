@@ -32,8 +32,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -166,22 +168,44 @@ public class ClassicRewardScreen extends RewardScreen {
     this.renderSideTabs(guiGraphics, false);
 
     guiGraphics.blit(
-        GuiSprites.VANILLA_CHEST, this.leftPos, this.topPos + TITLE_BAR_OVERLAP, 0, 0, WIDTH, 17);
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.VANILLA_CHEST,
+        this.leftPos,
+        this.topPos + TITLE_BAR_OVERLAP,
+        0,
+        0,
+        WIDTH,
+        17,
+        256,
+        256);
     for (int y = 25; y < HEIGHT - 7; y += 8) {
       guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
           GuiSprites.VANILLA_CHEST,
           this.leftPos,
           this.topPos + y,
           0,
           127,
           WIDTH,
-          Math.min(8, HEIGHT - 7 - y));
+          Math.min(8, HEIGHT - 7 - y),
+          256,
+          256);
     }
     guiGraphics.blit(
-        GuiSprites.VANILLA_CHEST, this.leftPos, this.topPos + HEIGHT - 7, 0, 215, WIDTH, 7);
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.VANILLA_CHEST,
+        this.leftPos,
+        this.topPos + HEIGHT - 7,
+        0,
+        215,
+        WIDTH,
+        7,
+        256,
+        256);
     switch (this.view) {
       case COMPACT ->
           guiGraphics.blit(
+              RenderPipelines.GUI_TEXTURED,
               this.getCompactTracks().size() > 1
                   ? GuiSprites.CLASSIC_COMPACT_COMBINED
                   : GuiSprites.CLASSIC_COMPACT,
@@ -190,26 +214,46 @@ public class ClassicRewardScreen extends RewardScreen {
               0,
               0,
               WIDTH,
-              140);
+              140,
+              256,
+              256);
       case OVERVIEW ->
           guiGraphics.blit(
-              GuiSprites.CLASSIC_OVERVIEW, this.leftPos + 1, this.topPos, 0, 0, WIDTH, 17);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.CLASSIC_OVERVIEW,
+              this.leftPos + 1,
+              this.topPos,
+              0,
+              0,
+              WIDTH,
+              17,
+              256,
+              256);
       case SPECIAL_OVERVIEW ->
           guiGraphics.blit(
-              GuiSprites.CLASSIC_SPECIAL_OVERVIEW, this.leftPos + 1, this.topPos, 0, 0, WIDTH, 17);
+              RenderPipelines.GUI_TEXTURED,
+              GuiSprites.CLASSIC_SPECIAL_OVERVIEW,
+              this.leftPos + 1,
+              this.topPos,
+              0,
+              0,
+              WIDTH,
+              17,
+              256,
+              256);
     }
 
     this.renderSideTabs(guiGraphics, true);
   }
 
-  private static ResourceLocation sideTabSprite(int index, int tabCount, boolean selected) {
+  private static Identifier sideTabSprite(int index, int tabCount, boolean selected) {
     String position = "middle";
     if (index == 0) {
       position = "top";
     } else if (index == tabCount - 1) {
       position = "bottom";
     }
-    return ResourceLocation.withDefaultNamespace(
+    return Identifier.withDefaultNamespace(
         "advancements/tab_left_" + position + (selected ? "_selected" : ""));
   }
 
@@ -227,20 +271,42 @@ public class ClassicRewardScreen extends RewardScreen {
       int x = this.sideTabX();
       int y = this.sideTabY(index);
       guiGraphics.blitSprite(
-          sideTabSprite(index, views.size(), selected), x, y, SIDE_TAB_WIDTH, SIDE_TAB_HEIGHT);
+          RenderPipelines.GUI_TEXTURED,
+          sideTabSprite(index, views.size(), selected),
+          x,
+          y,
+          SIDE_TAB_WIDTH,
+          SIDE_TAB_HEIGHT);
       switch (tabView) {
         case COMPACT -> guiGraphics.renderItem(new ItemStack(Items.CLOCK), x + 10, y + 6);
         case OVERVIEW ->
             guiGraphics.renderItem(this.getCompactTracks().get(0).icon(), x + 10, y + 6);
         case SPECIAL_OVERVIEW ->
-            guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 7, y + 2, 0, CHEST_ICON_V, 32, 32);
+            guiGraphics.blit(
+                RenderPipelines.GUI_TEXTURED,
+                GuiSprites.CLASSIC_ICONS,
+                x + 7,
+                y + 2,
+                0,
+                CHEST_ICON_V,
+                32,
+                32,
+                256,
+                256);
       }
       Track tabTrack = this.getTrackOfView(tabView);
       if (tabTrack != null && tabTrack.countClaimable() > 0 && !selected) {
-        guiGraphics.pose().pushPose();
-        guiGraphics.pose().translate(0, 0, 300);
-        guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 2, y + 2, 0, 0, 8, 8);
-        guiGraphics.pose().popPose();
+        guiGraphics.blit(
+            RenderPipelines.GUI_TEXTURED,
+            GuiSprites.CLASSIC_ICONS,
+            x + 2,
+            y + 2,
+            0,
+            0,
+            8,
+            8,
+            256,
+            256);
       }
     }
   }
@@ -318,7 +384,7 @@ public class ClassicRewardScreen extends RewardScreen {
     if (this.font.width(timer) > TEXT_MAX_WIDTH) {
       timer = this.withTrack(sectionTrack, this::getShortTimerText);
     }
-    this.drawCentered(guiGraphics, timer, y, 0x666666);
+    this.drawCentered(guiGraphics, timer, y, 0xFF666666);
   }
 
   private void drawCentered(GuiGraphics guiGraphics, Component text, int y, int color) {
@@ -353,7 +419,17 @@ public class ClassicRewardScreen extends RewardScreen {
   }
 
   private void renderClassicSlot(GuiGraphics guiGraphics, Day day, int x, int y) {
-    guiGraphics.blit(GuiSprites.VANILLA_CHEST, x - 1, y - 1, 7, 17, 18, 18);
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.VANILLA_CHEST,
+        x - 1,
+        y - 1,
+        7,
+        17,
+        18,
+        18,
+        256,
+        256);
     int markerX = classicMarkerX(day.state());
     if (markerX == NO_MARKER && day.isRewardHidden()) {
       markerX = GuiSprites.CLASSIC_MARKER_HIDDEN;
@@ -366,15 +442,19 @@ public class ClassicRewardScreen extends RewardScreen {
       GuiSprites.classicMarker(guiGraphics, x, y, markerX);
     }
     if (day.state() == DayState.CLAIMABLE) {
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 260);
-      guiGraphics.blit(GuiSprites.CLASSIC_ICONS, x + 12, y - 5, 0, 0, 8, 8);
-      guiGraphics.pose().popPose();
+      guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
+          GuiSprites.CLASSIC_ICONS,
+          x + 12,
+          y - 5,
+          0,
+          0,
+          8,
+          8,
+          256,
+          256);
     } else if (!day.state().isPast()) {
-      guiGraphics.pose().pushPose();
-      guiGraphics.pose().translate(0, 0, 250);
       guiGraphics.fill(x - 1, y - 1, x + 17, y + 17, 0x80AAAAAA);
-      guiGraphics.pose().popPose();
     }
   }
 
@@ -395,7 +475,17 @@ public class ClassicRewardScreen extends RewardScreen {
     for (Day day : viewTrack.days()) {
       int boxX = this.overviewX(day.index());
       int boxY = this.overviewY(day.index());
-      guiGraphics.blit(GuiSprites.CLASSIC_ICONS, boxX, boxY, 0, 11, 20, 29);
+      guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
+          GuiSprites.CLASSIC_ICONS,
+          boxX,
+          boxY,
+          0,
+          11,
+          20,
+          29,
+          256,
+          256);
       this.renderClassicSlot(guiGraphics, day, boxX + 2, boxY + 2);
       String number = Integer.toString(day.index() + 1);
       guiGraphics.drawString(
@@ -470,7 +560,8 @@ public class ClassicRewardScreen extends RewardScreen {
     super.render(guiGraphics, mouseX, mouseY, partialTick);
     ClassicView tabView = this.getSideTabAt(mouseX, mouseY);
     if (tabView != null) {
-      guiGraphics.renderTooltip(this.font, this.getSideTabTooltip(tabView), mouseX, mouseY);
+      guiGraphics.setTooltipForNextFrame(
+          this.font, this.getSideTabTooltip(tabView), mouseX, mouseY);
     }
   }
 
@@ -485,7 +576,10 @@ public class ClassicRewardScreen extends RewardScreen {
   }
 
   @Override
-  public boolean mouseClicked(double mouseX, double mouseY, int button) {
+  public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+    double mouseX = event.x();
+    double mouseY = event.y();
+    int button = event.button();
     if (button == 0) {
       ClassicView tabView = this.getSideTabAt(mouseX, mouseY);
       if (tabView != null) {
@@ -503,7 +597,7 @@ public class ClassicRewardScreen extends RewardScreen {
         return true;
       }
     }
-    return super.mouseClicked(mouseX, mouseY, button);
+    return super.mouseClicked(event, doubleClick);
   }
 
   private record Slot(Day day, int x, int y) {}

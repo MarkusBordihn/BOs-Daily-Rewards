@@ -43,7 +43,6 @@ import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
@@ -101,12 +100,11 @@ public class LegacyDataMigrator {
       Codec<StoredItem> itemCodec =
           ItemStorage.codec(
               NbtUtils.getDataVersion(root, ItemStorage.MINECRAFT_1_20_1_DATA_VERSION));
-      CompoundTag compoundTag =
-          root.contains("data", Tag.TAG_COMPOUND) ? root.getCompound("data") : root;
-      ListTag entries = compoundTag.getList(listTag, Tag.TAG_COMPOUND);
+      CompoundTag compoundTag = root.getCompound("data").orElse(root);
+      ListTag entries = compoundTag.getListOrEmpty(listTag);
       for (int index = 0; index < entries.size(); index++) {
-        CompoundTag entry = entries.getCompound(index);
-        String key = entry.getString("YearMonthUser");
+        CompoundTag entry = entries.getCompoundOrEmpty(index);
+        String key = entry.getStringOr("YearMonthUser", "");
         if (!key.startsWith(currentKeyPrefix)) {
           continue;
         }
@@ -133,12 +131,12 @@ public class LegacyDataMigrator {
 
   private static TrackState migrateEntry(
       CompoundTag entry, String periodKey, Codec<StoredItem> itemCodec) {
-    int rewardedDays = entry.getInt("RewardedDays");
-    String lastRewardDate = normalizeDate(entry.getString("LastRewardedDay"));
+    int rewardedDays = entry.getIntOr("RewardedDays", 0);
+    String lastRewardDate = normalizeDate(entry.getStringOr("LastRewardedDay", ""));
     List<PendingReward> pending = new ArrayList<>();
-    ListTag items = entry.getList("RewardItems", Tag.TAG_COMPOUND);
+    ListTag items = entry.getListOrEmpty("RewardItems");
     for (int day = 0; day < items.size(); day++) {
-      Optional<RewardEntry> rewardEntry = importItem(items.getCompound(day), itemCodec);
+      Optional<RewardEntry> rewardEntry = importItem(items.getCompoundOrEmpty(day), itemCodec);
       if (rewardEntry.isPresent()) {
         pending.add(new PendingReward(periodKey, day, List.of(rewardEntry.get())));
       }

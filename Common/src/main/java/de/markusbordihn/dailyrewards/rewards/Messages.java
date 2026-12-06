@@ -153,7 +153,7 @@ public class Messages {
             playerName,
             itemRewards.size())
         .withStyle(
-            style -> style.withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, details)));
+            style -> style.withHoverEvent(new HoverEvent.ShowText(details)));
   }
 
   private static MutableComponent describeRewards(
@@ -216,10 +216,9 @@ public class Messages {
         .setStyle(
             Style.EMPTY
                 .withColor(ChatFormatting.GREEN)
-                .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command))
+                .withClickEvent(new ClickEvent.RunCommand(command))
                 .withHoverEvent(
-                    new HoverEvent(
-                        HoverEvent.Action.SHOW_TEXT,
+                    new HoverEvent.ShowText(
                         translate("claim_rewards.hover", "Click to open your daily rewards"))));
   }
 

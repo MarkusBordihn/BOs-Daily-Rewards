@@ -29,14 +29,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 public class RewardToast implements Toast {
 
   private static final long DISPLAY_TIME = 6000L;
-  private static final int TITLE_COLOR = 0xFFD24A;
+  private static final int TITLE_COLOR = 0xFFFFD24A;
   private static final int TEXT_COLOR = Constants.FONT_COLOR_WHITE;
   private static final int TEXT_MAX_WIDTH = 124;
 
@@ -45,6 +46,7 @@ public class RewardToast implements Toast {
   private final ItemStack itemStack;
   private final RewardRarity rarity;
   private final boolean milestone;
+  private Visibility wantedVisibility = Visibility.SHOW;
 
   public RewardToast(
       List<Component> trackTitles,
@@ -80,15 +82,34 @@ public class RewardToast implements Toast {
       RewardRarity rarity,
       boolean milestone) {
     Minecraft.getInstance()
-        .getToasts()
+        .getToastManager()
         .addToast(new RewardToast(trackTitles, day, itemStack, rarity, milestone));
   }
 
   @Override
-  public Visibility render(
-      GuiGraphics guiGraphics, ToastComponent toastComponent, long timeSinceLastVisible) {
-    guiGraphics.blit(GuiSprites.WIDGETS, 0, 0, 0, GuiSprites.TOAST_Y, this.width(), this.height());
-    Font font = toastComponent.getMinecraft().font;
+  public Visibility getWantedVisibility() {
+    return this.wantedVisibility;
+  }
+
+  @Override
+  public void update(ToastManager toastManager, long timeSinceLastVisible) {
+    this.wantedVisibility =
+        timeSinceLastVisible >= DISPLAY_TIME ? Visibility.HIDE : Visibility.SHOW;
+  }
+
+  @Override
+  public void render(GuiGraphics guiGraphics, Font font, long timeSinceLastVisible) {
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.WIDGETS,
+        0,
+        0,
+        0,
+        GuiSprites.TOAST_Y,
+        this.width(),
+        this.height(),
+        256,
+        256);
     guiGraphics.drawString(font, this.title, 30, 7, TITLE_COLOR, false);
     guiGraphics.drawString(font, this.text, 30, 18, TEXT_COLOR, false);
     if (this.itemStack.isEmpty()) {
@@ -99,8 +120,17 @@ public class RewardToast implements Toast {
       guiGraphics.renderFakeItem(this.itemStack, 8, 9);
     }
     if ((timeSinceLastVisible / 400L) % 2L == 0L) {
-      guiGraphics.blit(GuiSprites.WIDGETS, 20, 5, GuiSprites.SPARKLE_A, GuiSprites.ICON_Y, 7, 7);
+      guiGraphics.blit(
+          RenderPipelines.GUI_TEXTURED,
+          GuiSprites.WIDGETS,
+          20,
+          5,
+          GuiSprites.SPARKLE_A,
+          GuiSprites.ICON_Y,
+          7,
+          7,
+          256,
+          256);
     }
-    return timeSinceLastVisible >= DISPLAY_TIME ? Visibility.HIDE : Visibility.SHOW;
   }
 }

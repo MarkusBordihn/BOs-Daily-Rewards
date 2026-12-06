@@ -133,5 +133,5 @@
   "text.daily_rewards.editor.no_permission": "You are not allowed to edit reward tracks.",
   "text.daily_rewards.inventory_button": "Daily Rewards",
   "key.daily_rewards.open": "Open Daily Rewards",
-  "key.categories.daily_rewards": "Daily Rewards"
+  "key.category.daily_rewards.general": "Daily Rewards"
 }

@@ -174,7 +174,8 @@ public class ServerNetworkHandler {
     compoundTag.putInt("Day", pendingReward.day());
     compoundTag.put(
         "Item",
-        RewardItems.toDisplayStack(pendingDay.displayEntry(), registries).saveOptional(registries));
+        NetworkMessages.saveItemStack(
+            RewardItems.toDisplayStack(pendingDay.displayEntry(), registries), registries));
     compoundTag.put("Lines", describe(pendingReward.entries(), registries));
     return compoundTag;
   }
@@ -191,8 +192,8 @@ public class ServerNetworkHandler {
 
     CompoundTag tag = new CompoundTag();
     tag.putString("Id", track.id());
-    tag.putString("Title", Component.Serializer.toJson(Messages.trackTitle(track), registries));
-    tag.put("Icon", trackIcon(track, registries).saveOptional(registries));
+    tag.putString("Title", NetworkMessages.componentToJson(Messages.trackTitle(track), registries));
+    tag.put("Icon", NetworkMessages.saveItemStack(trackIcon(track, registries), registries));
     tag.putString("Type", track.type().id());
     tag.putString("Style", track.display().screen().id());
     if (track.display().banner() != null) {
@@ -247,7 +248,9 @@ public class ServerNetworkHandler {
       boolean granted = dayState.isPast();
       if (granted || !hidesUngrantedRewards) {
         dayTag.put(
-            "Item", RewardItems.toDisplayStack(displayEntry, registries).saveOptional(registries));
+            "Item",
+            NetworkMessages.saveItemStack(
+                RewardItems.toDisplayStack(displayEntry, registries), registries));
         dayTag.putString("Rarity", displayEntry.rarity().id());
         dayTag.put("Lines", describe(entries, registries));
       } else if (showsAdventDoors && displayEntry.rarity().compareTo(RewardRarity.RARE) >= 0) {
@@ -293,7 +296,7 @@ public class ServerNetworkHandler {
   public static ListTag describe(List<RewardEntry> entries, HolderLookup.Provider registries) {
     ListTag lines = new ListTag();
     for (Component line : RewardItems.describe(entries, registries)) {
-      lines.add(StringTag.valueOf(Component.Serializer.toJson(line, registries)));
+      lines.add(StringTag.valueOf(NetworkMessages.componentToJson(line, registries)));
     }
     return lines;
   }
@@ -325,7 +328,7 @@ public class ServerNetworkHandler {
         new RewardToastMessage(
             grantedRewards.stream()
                 .map(grantedReward -> Messages.trackTitle(grantedReward.track()))
-                .map(title -> Component.Serializer.toJson(title, registries))
+                .map(title -> NetworkMessages.componentToJson(title, registries))
                 .toList(),
             highlight.dayIndex(),
             RewardItems.toDisplayStack(highlight.day().displayEntry(), registries),

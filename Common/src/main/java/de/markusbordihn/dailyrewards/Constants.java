@@ -38,15 +38,15 @@ public final class Constants {
 
   public static final String TEXT_PREFIX = "text.daily_rewards.";
 
-  public static final int FONT_COLOR_BLACK = 0x000000;
-  public static final int FONT_COLOR_DARK_GRAY = 0x404040;
-  public static final int FONT_COLOR_GRAY = 0x707070;
-  public static final int FONT_COLOR_GREEN = 0x55FF55;
-  public static final int FONT_COLOR_DARK_GREEN = 0x00AA00;
-  public static final int FONT_COLOR_RED = 0xFF5555;
-  public static final int FONT_COLOR_YELLOW = 0xFFFF55;
-  public static final int FONT_COLOR_GOLD = 0xFFAA00;
-  public static final int FONT_COLOR_WHITE = 0xFFFFFF;
+  public static final int FONT_COLOR_BLACK = 0xFF000000;
+  public static final int FONT_COLOR_DARK_GRAY = 0xFF404040;
+  public static final int FONT_COLOR_GRAY = 0xFF707070;
+  public static final int FONT_COLOR_GREEN = 0xFF55FF55;
+  public static final int FONT_COLOR_DARK_GREEN = 0xFF00AA00;
+  public static final int FONT_COLOR_RED = 0xFFFF5555;
+  public static final int FONT_COLOR_YELLOW = 0xFFFFFF55;
+  public static final int FONT_COLOR_GOLD = 0xFFFFAA00;
+  public static final int FONT_COLOR_WHITE = 0xFFFFFFFF;
 
   public static Path GAME_DIR = Paths.get("").toAbsolutePath();
   public static Path CONFIG_DIR = GAME_DIR.resolve("config");

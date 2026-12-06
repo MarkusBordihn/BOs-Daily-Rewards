@@ -28,12 +28,12 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record TrackEditorDataMessage(CompoundTag data) implements NetworkMessageRecord {
 
-  public static final ResourceLocation MESSAGE_ID =
-      ResourceLocation.fromNamespaceAndPath(Constants.MOD_ID, "editor_data");
+  public static final Identifier MESSAGE_ID =
+      Identifier.fromNamespaceAndPath(Constants.MOD_ID, "editor_data");
   public static final CustomPacketPayload.Type<TrackEditorDataMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
   public static final StreamCodec<RegistryFriendlyByteBuf, TrackEditorDataMessage> STREAM_CODEC =
@@ -49,7 +49,7 @@ public record TrackEditorDataMessage(CompoundTag data) implements NetworkMessage
   }
 
   @Override
-  public ResourceLocation id() {
+  public Identifier id() {
     return MESSAGE_ID;
   }
 
@@ -62,7 +62,8 @@ public record TrackEditorDataMessage(CompoundTag data) implements NetworkMessage
   public void handleClient() {
     if (this.data != null) {
       TrackEditorScreen.handleData(
-          TrackEditorData.parse(this.data), this.data.getBoolean(NetworkMessages.KEY_OPEN));
+          TrackEditorData.parse(this.data),
+          this.data.getBooleanOr(NetworkMessages.KEY_OPEN, false));
     }
   }
 }

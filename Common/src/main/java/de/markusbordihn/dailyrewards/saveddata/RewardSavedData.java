@@ -28,11 +28,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -40,6 +41,12 @@ public class RewardSavedData extends SavedData {
 
   public static final String FILE_ID = Constants.MOD_ID + "_players";
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
+  public static final SavedDataType<RewardSavedData> TYPE =
+      new SavedDataType<>(
+          FILE_ID,
+          RewardSavedData::new,
+          CompoundTag.CODEC.xmap(RewardSavedData::load, data -> data.save(new CompoundTag())),
+          DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
 
   private final Map<UUID, PlayerProfile> profiles = new ConcurrentHashMap<>();
   private boolean legacyMigrated;
@@ -54,14 +61,10 @@ public class RewardSavedData extends SavedData {
   }
 
   public static RewardSavedData get(MinecraftServer server) {
-    return server.overworld().getDataStorage().computeIfAbsent(factory(), FILE_ID);
+    return server.overworld().getDataStorage().computeIfAbsent(TYPE);
   }
 
-  public static SavedData.Factory<RewardSavedData> factory() {
-    return new SavedData.Factory<>(RewardSavedData::new, RewardSavedData::load, null);
-  }
-
-  public static RewardSavedData load(CompoundTag compoundTag, HolderLookup.Provider registries) {
+  public static RewardSavedData load(CompoundTag compoundTag) {
     RewardSavedData data =
         new RewardSavedData(
             PlayerRewards.codec(ItemStorage.codecFor(compoundTag))
@@ -75,8 +78,7 @@ public class RewardSavedData extends SavedData {
     return data;
   }
 
-  @Override
-  public CompoundTag save(CompoundTag compoundTag, HolderLookup.Provider registries) {
+  public CompoundTag save(CompoundTag compoundTag) {
     PlayerRewards.codec(ItemStorage.currentCodec())
         .encodeStart(NbtOps.INSTANCE, new PlayerRewards(this.profiles, this.legacyMigrated))
         .resultOrPartial(error -> log.error("Unable to save {}: {}", FILE_ID, error))

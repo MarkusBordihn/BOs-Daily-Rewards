@@ -29,10 +29,10 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.eventbus.api.listener.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
 
-@Mod.EventBusSubscriber(modid = Constants.MOD_ID)
+@EventBusSubscriber(modid = Constants.MOD_ID)
 public class ServerEventHandler {
 
   private ServerEventHandler() {}
@@ -61,10 +61,8 @@ public class ServerEventHandler {
   }
 
   @SubscribeEvent
-  public static void handleServerTickEvent(TickEvent.ServerTickEvent event) {
-    if (event.phase == TickEvent.Phase.END) {
-      RewardManager.handleServerTickEvent(event.getServer());
-    }
+  public static void handleServerTickEvent(TickEvent.ServerTickEvent.Post event) {
+    RewardManager.handleServerTickEvent(event.server());
   }
 
   @SubscribeEvent
