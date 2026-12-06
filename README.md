@@ -36,9 +36,17 @@ automatically on the first start, please make a backup of your world and config 
 - **Mod loaders:** Fabric, Forge and NeoForge. Vanilla clients can claim via chat on Fabric servers.
 - **Languages:** English, German, Japanese, Portuguese, Russian and Chinese.
 
-| Streak | Advent calendar |
-|---|---|
-| ![Streak](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/streak_screen.png) | ![Advent calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/advent_screen.png) |
+| Calendar | Streak |
+| --- | --- |
+| ![Calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/calendar_screen.png) | ![Streak](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/streak_screen.png) |
+
+| Advent calendar | Banner |
+| --- | --- |
+| ![Advent calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/advent_screen.png) | ![Banner](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/banner_screen.png) |
+
+| Classic (5.x look) | Track editor |
+| --- | --- |
+| ![Classic](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/classic_screen.png) | ![Track editor](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/track_editor.png) |
 
 ## Quick start
 
