@@ -28,6 +28,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -72,7 +73,7 @@ public class RewardDelivery {
     }
 
     if (DailyRewardsConfig.dropOnFullInventory()) {
-      serverPlayer.drop(itemStack, false);
+      serverPlayer.drop(itemStack, false, Prediction.SERVER_ONLY);
       return null;
     }
 
@@ -103,7 +104,7 @@ public class RewardDelivery {
     for (ItemStack itemStack : lootTable.getRandomItems(lootParams)) {
       serverPlayer.getInventory().add(itemStack);
       if (!itemStack.isEmpty()) {
-        serverPlayer.drop(itemStack, false);
+        serverPlayer.drop(itemStack, false, Prediction.SERVER_ONLY);
       }
     }
     return null;

@@ -75,6 +75,7 @@ public class RewardFlowGameTests {
   private static final int TICKS_PER_SECOND = 20;
   private static final int MINECRAFT_1_21_11_DATA_VERSION = 4671;
   private static final int MINECRAFT_26_1_2_DATA_VERSION = 4790;
+  private static final int MINECRAFT_26_2_DATA_VERSION = 4903;
 
   private RewardFlowGameTests() {}
 
@@ -473,14 +474,23 @@ public class RewardFlowGameTests {
   }
 
   public static void worldDataOfMinecraft2612IsUpgraded(GameTestHelper helper) {
+    assertSavedWorldDataIsUpgraded(helper, "26.1.2", MINECRAFT_26_1_2_DATA_VERSION);
+  }
+
+  public static void worldDataOfMinecraft262IsUpgraded(GameTestHelper helper) {
+    assertSavedWorldDataIsUpgraded(helper, "26.2", MINECRAFT_26_2_DATA_VERSION);
+  }
+
+  private static void assertSavedWorldDataIsUpgraded(
+      GameTestHelper helper, String minecraftVersion, int dataVersion) {
     MinecraftServer server = helper.getLevel().getServer();
     TrackDefinition track =
         parseTrack(
             helper,
-            "gametest_saved_2612",
-            "{\"type\":\"streak\",\"title\":\"Saved 26.1.2\",\"days\":["
+            "gametest_saved_" + minecraftVersion.replace(".", ""),
+            "{\"type\":\"streak\",\"title\":\"Saved " + minecraftVersion + "\",\"days\":["
                 + "\"diamond_sword[minecraft:enchantments={\\\"minecraft:sharpness\\\":2},"
-                + "minecraft:lore=[{text:\\\"Saved in 26.1.2\\\"}]]\","
+                + "minecraft:lore=[{text:\\\"Saved in " + minecraftVersion + "\\\"}]]\","
                 + "\"leather_boots[minecraft:dyed_color=11546150]\"]}");
     LocalDate firstDay = LocalDate.of(2030, 5, 1);
     List<RewardDay> plan = TrackLogic.plan(track, firstDay, 0L);
@@ -493,23 +503,22 @@ public class RewardFlowGameTests {
     TrackSavedData trackData = new TrackSavedData();
     trackData.put(track.id(), new StoredTrack(track, "template-hash"));
     CompoundTag oldRewards = rewardData.save(new CompoundTag());
-    oldRewards.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, MINECRAFT_26_1_2_DATA_VERSION);
+    oldRewards.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, dataVersion);
     CompoundTag oldTracks = trackData.save(new CompoundTag());
-    oldTracks.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, MINECRAFT_26_1_2_DATA_VERSION);
+    oldTracks.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, dataVersion);
     helper.assertTrue(
         oldTracks.toString().contains("\"minecraft:sharpness\":2")
             && oldTracks.toString().contains("minecraft:dyed_color")
-            && oldRewards.toString().contains("Saved in 26.1.2"),
+            && oldRewards.toString().contains("Saved in " + minecraftVersion),
         "The test data has no item components: " + oldTracks);
 
     Path dataFolder = null;
     SavedDataStorage reloaded = null;
     try {
-      dataFolder = Files.createTempDirectory("daily_rewards_saved_data_2612");
-      writeSavedData(
-          dataFolder, RewardSavedData.TYPE.id(), oldRewards, MINECRAFT_26_1_2_DATA_VERSION);
-      writeSavedData(
-          dataFolder, TrackSavedData.TYPE.id(), oldTracks, MINECRAFT_26_1_2_DATA_VERSION);
+      dataFolder =
+          Files.createTempDirectory("daily_rewards_saved_data_" + minecraftVersion.replace(".", ""));
+      writeSavedData(dataFolder, RewardSavedData.TYPE.id(), oldRewards, dataVersion);
+      writeSavedData(dataFolder, TrackSavedData.TYPE.id(), oldTracks, dataVersion);
 
       reloaded = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
@@ -519,26 +528,27 @@ public class RewardFlowGameTests {
           LegacySavedDataFile.computeIfAbsent(
               reloaded, dataFolder, TrackSavedData.TYPE, TrackSavedData.FILE_ID);
 
-      helper.assertTrue(loadedRewards != rewardData, "26.1.2 player data was not read from disk");
+      helper.assertTrue(
+          loadedRewards != rewardData, minecraftVersion + " player data was not read from disk");
       helper.assertTrue(
           loadedRewards.profiles().equals(rewardData.profiles()),
-          "26.1.2 player data changed: " + loadedRewards.profiles().get(uuid));
+          minecraftVersion + " player data changed: " + loadedRewards.profiles().get(uuid));
       helper.assertTrue(
           loadedTracks.tracks().equals(trackData.tracks()),
-          "26.1.2 track copy changed: " + loadedTracks.tracks().get(track.id()));
+          minecraftVersion + " track copy changed: " + loadedTracks.tracks().get(track.id()));
       helper.assertTrue(
           loadedRewards.isDirty() && loadedTracks.isDirty(),
-          "Upgraded 26.1.2 data is not saved with the current data version");
+          "Upgraded " + minecraftVersion + " data is not saved with the current data version");
       helper.assertTrue(
           ItemStorage.readDataVersionOrCurrent(loadedRewards.save(new CompoundTag()))
                   == ItemStorage.currentDataVersion()
               && ItemStorage.readDataVersionOrCurrent(loadedTracks.save(new CompoundTag()))
                   == ItemStorage.currentDataVersion(),
-          "Upgraded 26.1.2 data keeps the old item data version");
+          "Upgraded " + minecraftVersion + " data keeps the old item data version");
       helper.assertFalse(
           Files.exists(dataFolder.resolve(RewardSavedData.FILE_ID + ".dat"))
               || Files.exists(dataFolder.resolve(TrackSavedData.FILE_ID + ".dat")),
-          "26.1.2 data created files in the old data folder");
+          minecraftVersion + " data created files in the old data folder");
     } catch (IOException exception) {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);

@@ -66,9 +66,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -77,6 +75,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.HolderLookup;
@@ -405,9 +404,15 @@ public class RewardGameTests {
     if (itemStack.isEmpty()) {
       return "unknown item " + entry.id();
     }
-    for (Map.Entry<DataComponentType<?>, Optional<?>> component : declaredComponents.entrySet()) {
-      if (!Objects.equals(itemStack.get(component.getKey()), component.getValue().orElse(null))) {
-        return entry.id() + " lost the component " + component.getKey();
+    DataComponentPatch.SplitResult declaredSplit = declaredComponents.split();
+    for (TypedDataComponent<?> component : declaredSplit.added()) {
+      if (!Objects.equals(itemStack.get(component.type()), component.value())) {
+        return entry.id() + " lost the component " + component.type();
+      }
+    }
+    for (DataComponentType<?> removedType : declaredSplit.removed()) {
+      if (itemStack.has(removedType)) {
+        return entry.id() + " lost the component " + removedType;
       }
     }
     return null;

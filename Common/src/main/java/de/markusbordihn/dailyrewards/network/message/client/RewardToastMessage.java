@@ -24,9 +24,10 @@ import de.markusbordihn.dailyrewards.client.ClientRewardData;
 import de.markusbordihn.dailyrewards.client.toast.RewardToast;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.network.message.NetworkMessageRecord;
+import io.netty.buffer.ByteBuf;
 import java.util.List;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
@@ -44,12 +45,14 @@ public record RewardToastMessage(
       Identifier.fromNamespaceAndPath(Constants.MOD_ID, "reward_toast");
   public static final CustomPacketPayload.Type<RewardToastMessage> PAYLOAD_TYPE =
       new Type<>(MESSAGE_ID);
+  private static final StreamCodec<ByteBuf, List<String>> TRACK_TITLES_CODEC =
+      ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list());
   public static final StreamCodec<RegistryFriendlyByteBuf, RewardToastMessage> STREAM_CODEC =
       StreamCodec.of((buffer, message) -> message.write(buffer), RewardToastMessage::create);
 
   public static RewardToastMessage create(RegistryFriendlyByteBuf buffer) {
     return new RewardToastMessage(
-        buffer.readList(FriendlyByteBuf::readUtf),
+        TRACK_TITLES_CODEC.decode(buffer),
         buffer.readVarInt(),
         ItemStack.OPTIONAL_STREAM_CODEC.decode(buffer),
         buffer.readEnum(RewardRarity.class),
@@ -58,7 +61,7 @@ public record RewardToastMessage(
 
   @Override
   public void write(RegistryFriendlyByteBuf buffer) {
-    buffer.writeCollection(this.trackTitles, FriendlyByteBuf::writeUtf);
+    TRACK_TITLES_CODEC.encode(buffer, this.trackTitles);
     buffer.writeVarInt(this.day);
     ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, this.itemStack);
     buffer.writeEnum(this.rarity);

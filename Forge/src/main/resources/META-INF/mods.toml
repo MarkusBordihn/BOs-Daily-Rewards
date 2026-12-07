@@ -23,6 +23,6 @@ side = "BOTH"
 [[dependencies.daily_rewards]]
 modId = "minecraft"
 mandatory = true
-versionRange = "[26.2,26.3)"
+versionRange = "[26.3,26.4)"
 ordering = "NONE"
 side = "BOTH"
