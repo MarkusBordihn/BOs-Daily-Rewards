@@ -30,10 +30,12 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -43,7 +45,7 @@ public class RewardSavedData extends SavedData {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   public static final SavedDataType<RewardSavedData> TYPE =
       new SavedDataType<>(
-          FILE_ID,
+          Identifier.fromNamespaceAndPath(Constants.MOD_ID, "players"),
           RewardSavedData::new,
           CompoundTag.CODEC.xmap(RewardSavedData::load, data -> data.save(new CompoundTag())),
           DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
@@ -61,7 +63,8 @@ public class RewardSavedData extends SavedData {
   }
 
   public static RewardSavedData get(MinecraftServer server) {
-    return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    return LegacySavedDataFile.computeIfAbsent(
+        server.getDataStorage(), server.getWorldPath(LevelResource.DATA), TYPE, FILE_ID);
   }
 
   public static RewardSavedData load(CompoundTag compoundTag) {

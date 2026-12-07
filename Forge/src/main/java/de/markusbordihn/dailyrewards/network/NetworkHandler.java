@@ -38,8 +38,7 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.PacketDistributor;
@@ -83,8 +82,11 @@ public class NetworkHandler implements NetworkHandlerInterface {
         .messageBuilder(messageClass, NetworkDirection.PLAY_TO_CLIENT)
         .codec(streamCodec)
         .consumerMainThread(
-            (message, context) ->
-                DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> message::handleClient))
+            (message, context) -> {
+              if (FMLEnvironment.dist.isClient()) {
+                message.handleClient();
+              }
+            })
         .add();
   }
 
@@ -105,12 +107,13 @@ public class NetworkHandler implements NetworkHandlerInterface {
 
   @Override
   public void sendToServer(NetworkMessageRecord message) {
-    DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ForgeClientNetwork.sendToServer(message));
+    if (FMLEnvironment.dist.isClient()) {
+      ForgeClientNetwork.sendToServer(message);
+    }
   }
 
   @Override
   public boolean canSendToServer(Identifier messageId) {
-    return Boolean.TRUE.equals(
-        DistExecutor.unsafeCallWhenOn(Dist.CLIENT, () -> ForgeClientNetwork::isServerPresent));
+    return FMLEnvironment.dist.isClient() && ForgeClientNetwork.isServerPresent();
   }
 }

@@ -28,10 +28,12 @@ import java.util.Map;
 import java.util.function.UnaryOperator;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+import net.minecraft.world.level.storage.LevelResource;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -41,7 +43,7 @@ public class TrackSavedData extends SavedData {
   private static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
   public static final SavedDataType<TrackSavedData> TYPE =
       new SavedDataType<>(
-          FILE_ID,
+          Identifier.fromNamespaceAndPath(Constants.MOD_ID, "tracks"),
           TrackSavedData::new,
           CompoundTag.CODEC.xmap(TrackSavedData::load, data -> data.save(new CompoundTag())),
           DataFixTypes.SAVED_DATA_STRUCTURE_FEATURE_INDICES);
@@ -57,7 +59,8 @@ public class TrackSavedData extends SavedData {
   }
 
   public static TrackSavedData get(MinecraftServer server) {
-    return server.overworld().getDataStorage().computeIfAbsent(TYPE);
+    return LegacySavedDataFile.computeIfAbsent(
+        server.getDataStorage(), server.getWorldPath(LevelResource.DATA), TYPE, FILE_ID);
   }
 
   public static TrackSavedData load(CompoundTag compoundTag) {

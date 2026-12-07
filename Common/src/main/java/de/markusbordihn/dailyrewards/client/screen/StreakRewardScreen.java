@@ -26,7 +26,7 @@ import de.markusbordihn.dailyrewards.client.ClientRewardData;
 import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -179,7 +179,7 @@ public class StreakRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderPanel(GuiGraphics guiGraphics) {
+  protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         GuiSprites.STREAK,
@@ -194,9 +194,10 @@ public class StreakRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+  protected void renderDays(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
     GuiSprites.icon(guiGraphics, this.leftPos + 7, this.topPos + 24, GuiSprites.ICON_FLAME);
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font,
         this.getStreakText(),
         this.leftPos + 26,
@@ -206,7 +207,7 @@ public class StreakRewardScreen extends RewardScreen {
     Component best =
         Component.translatable(Constants.TEXT_PREFIX + "best_streak", this.track.bestStreak());
     int bestWidth = this.font.width(best);
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font, best, this.leftPos + WIDTH - 8 - bestWidth, this.topPos + 28, TEXT_COLOR, false);
     GuiSprites.icon(
         guiGraphics, this.leftPos + WIDTH - 26 - bestWidth, this.topPos + 24, GuiSprites.ICON_STAR);
@@ -339,7 +340,7 @@ public class StreakRewardScreen extends RewardScreen {
                 this.track.cycles() + 1)
             : Component.translatable(
                 Constants.TEXT_PREFIX + "progress", this.track.progress(), length);
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font,
         progress,
         this.leftPos + WIDTH / 2 - this.font.width(progress) / 2,
@@ -363,13 +364,14 @@ public class StreakRewardScreen extends RewardScreen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.render(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
     this.renderPageChevron(guiGraphics, this.previousPageButton, false);
     this.renderPageChevron(guiGraphics, this.nextPageButton, true);
   }
 
-  private void renderPageChevron(GuiGraphics guiGraphics, Button button, boolean forward) {
+  private void renderPageChevron(GuiGraphicsExtractor guiGraphics, Button button, boolean forward) {
     if (button == null || !button.visible) {
       return;
     }

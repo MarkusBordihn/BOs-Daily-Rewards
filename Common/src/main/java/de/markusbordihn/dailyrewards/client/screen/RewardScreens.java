@@ -69,10 +69,9 @@ public class RewardScreens {
     Minecraft minecraft = Minecraft.getInstance();
     if (data.getTracks().isEmpty()) {
       if (minecraft.player != null) {
-        minecraft.player.displayClientMessage(
+        minecraft.player.sendSystemMessage(
             Component.translatable(Constants.TEXT_PREFIX + "no_tracks")
-                .withStyle(ChatFormatting.YELLOW),
-            false);
+                .withStyle(ChatFormatting.YELLOW));
       }
       return;
     }

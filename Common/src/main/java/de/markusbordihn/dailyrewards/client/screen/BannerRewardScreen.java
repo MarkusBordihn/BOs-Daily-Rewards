@@ -28,7 +28,7 @@ import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
 import java.time.LocalDate;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -219,7 +219,7 @@ public class BannerRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderPanel(GuiGraphics guiGraphics) {
+  protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     this.blitPanel(guiGraphics, 0, 0, footerTop);
     this.blitPanel(guiGraphics, footerTop, HEIGHT - FOOTER_HEIGHT, FOOTER_HEIGHT);
@@ -234,7 +234,7 @@ public class BannerRewardScreen extends RewardScreen {
     guiGraphics.fill(bannerLeft, shadeTop + 4, bannerRight, bannerBottom, 0xA0000000);
   }
 
-  private void blitPanel(GuiGraphics guiGraphics, int y, int v, int height) {
+  private void blitPanel(GuiGraphicsExtractor guiGraphics, int y, int v, int height) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         GuiSprites.BANNER,
@@ -249,7 +249,8 @@ public class BannerRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+  protected void renderDays(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
     this.renderInfoBar(guiGraphics);
     List<Day> days = this.track.days();
     int start = this.getPageStart();
@@ -284,7 +285,7 @@ public class BannerRewardScreen extends RewardScreen {
     }
   }
 
-  private void blitTile(GuiGraphics guiGraphics, int x, int y, int u, int v) {
+  private void blitTile(GuiGraphicsExtractor guiGraphics, int x, int y, int u, int v) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         GuiSprites.BANNER,
@@ -298,18 +299,18 @@ public class BannerRewardScreen extends RewardScreen {
         TEXTURE_HEIGHT);
   }
 
-  private void renderInfoBar(GuiGraphics guiGraphics) {
+  private void renderInfoBar(GuiGraphicsExtractor guiGraphics) {
     int iconY = this.topPos + INFO_Y + 1;
     int textY = this.topPos + INFO_Y + 5;
     GuiSprites.icon(guiGraphics, this.leftPos + 7, iconY, GuiSprites.ICON_STAR);
     Component progress =
         Component.translatable(
             Constants.TEXT_PREFIX + "progress", this.track.progress(), this.track.days().size());
-    guiGraphics.drawString(this.font, progress, this.leftPos + 25, textY, TEXT_LIGHT, false);
+    guiGraphics.text(this.font, progress, this.leftPos + 25, textY, TEXT_LIGHT, false);
     Component period = this.getEventPeriod();
     Component status = period != null ? period : this.getStreakText();
     int statusX = this.leftPos + WIDTH - 8 - this.font.width(status);
-    guiGraphics.drawString(this.font, status, statusX, textY, TEXT_LIGHT, false);
+    guiGraphics.text(this.font, status, statusX, textY, TEXT_LIGHT, false);
     GuiSprites.icon(
         guiGraphics,
         statusX - 18,
@@ -354,13 +355,14 @@ public class BannerRewardScreen extends RewardScreen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.render(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
     this.renderPageChevron(guiGraphics, this.previousPageButton, false);
     this.renderPageChevron(guiGraphics, this.nextPageButton, true);
   }
 
-  private void renderPageChevron(GuiGraphics guiGraphics, Button button, boolean forward) {
+  private void renderPageChevron(GuiGraphicsExtractor guiGraphics, Button button, boolean forward) {
     if (button == null || !button.visible) {
       return;
     }

@@ -22,7 +22,7 @@ package de.markusbordihn.dailyrewards.client.screen;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -52,7 +52,7 @@ public class BannerTextures {
   }
 
   public static void renderCentered(
-      GuiGraphics guiGraphics, Identifier texture, int x, int y, int width, int height) {
+      GuiGraphicsExtractor guiGraphics, Identifier texture, int x, int y, int width, int height) {
     float targetAspect = width / (float) height;
     int regionWidth = ASPECT_WIDTH;
     int regionHeight = ASPECT_HEIGHT;

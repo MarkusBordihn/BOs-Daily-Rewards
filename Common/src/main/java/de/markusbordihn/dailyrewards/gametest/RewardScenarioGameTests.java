@@ -24,7 +24,7 @@ import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.registe
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.removeWorldTracks;
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.tickOneSecond;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createMockPlayer;
-import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolder;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolderAfterPendingWork;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.loadPresetTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
@@ -65,7 +65,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
 
 public class RewardScenarioGameTests {
 
@@ -339,16 +339,16 @@ public class RewardScenarioGameTests {
           RewardManager.grant(serverPlayer, serverTrack, today, false), "Day 1 was not granted");
       RewardManager.claimAll(serverPlayer, serverTrack.id(), false);
       helper.assertTrue(
-          serverPlayer.getTags().contains("gametest_coins"),
-          "%player% of the day reward was not replaced: " + serverPlayer.getTags());
+          serverPlayer.entityTags().contains("gametest_coins"),
+          "%player% of the day reward was not replaced: " + serverPlayer.entityTags());
 
       helper.assertTrue(
           RewardManager.grant(serverPlayer, serverTrack, today.plusDays(1), false),
           "Day 2 was not granted");
       RewardManager.claimAll(serverPlayer, serverTrack.id(), false);
       helper.assertTrue(
-          serverPlayer.getTags().contains("gametest_streak_2"),
-          "%day% of the 2 day milestone is not 2: " + serverPlayer.getTags());
+          serverPlayer.entityTags().contains("gametest_streak_2"),
+          "%day% of the 2 day milestone is not 2: " + serverPlayer.entityTags());
       helper.assertTrue(
           RewardManager.isEligible(serverPlayer, TrackRegistry.get(supporterTrack.id()), today),
           "The milestone command did not add the player to the supporter track");
@@ -441,13 +441,12 @@ public class RewardScenarioGameTests {
     }
 
     Path dataFolder = null;
+    SavedDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_shuffle");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
-      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
-      DimensionDataStorage reloaded =
-          new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess());
+      writeSavedData(dataFolder, RewardSavedData.TYPE.id(), rewardData.save(new CompoundTag()));
+      writeSavedData(dataFolder, TrackSavedData.TYPE.id(), trackData.save(new CompoundTag()));
+      reloaded = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
           reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
@@ -474,7 +473,7 @@ public class RewardScenarioGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
@@ -541,18 +540,17 @@ public class RewardScenarioGameTests {
     RewardSavedData rewardData = new RewardSavedData();
     rewardData.update(uuid, emptyProfile -> profile);
     Path dataFolder = null;
+    SavedDataStorage storage = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_profile");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
-      return new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess())
-          .computeIfAbsent(RewardSavedData.TYPE)
-          .profile(uuid);
+      writeSavedData(dataFolder, RewardSavedData.TYPE.id(), rewardData.save(new CompoundTag()));
+      storage = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
+      return storage.computeIfAbsent(RewardSavedData.TYPE).profile(uuid);
     } catch (IOException exception) {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(storage, dataFolder);
     }
   }
 }

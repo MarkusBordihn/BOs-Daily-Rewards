@@ -29,7 +29,7 @@ public class SmokeTest {
 
   public static void modIsLoaded(GameTestHelper helper) {
     helper.assertTrue(
-        ModList.get().isLoaded(Constants.MOD_ID), Constants.MOD_ID + " is not loaded");
+        ModList.isLoaded(Constants.MOD_ID), Constants.MOD_ID + " is not loaded");
     helper.succeed();
   }
 }

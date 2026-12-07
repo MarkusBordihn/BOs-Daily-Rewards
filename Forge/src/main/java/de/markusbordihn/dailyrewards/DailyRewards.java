@@ -39,7 +39,7 @@ public class DailyRewards {
     Constants.GAME_DIR = FMLPaths.GAMEDIR.get();
     Constants.CONFIG_DIR = FMLPaths.CONFIGDIR.get();
     Constants.IS_FORGE = true;
-    Constants.IS_NEOFORGE = ModList.get().isLoaded("neoforge");
+    Constants.IS_NEOFORGE = ModList.isLoaded("neoforge");
 
     NetworkHandler.registerNetworkMessageHandler();
     NetworkHandlerManager.registerHandler(new NetworkHandler());

@@ -26,7 +26,7 @@ import de.markusbordihn.dailyrewards.client.ClientRewardData;
 import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
@@ -66,7 +66,7 @@ public class CalendarRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderPanel(GuiGraphics guiGraphics) {
+  protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
@@ -109,9 +109,10 @@ public class CalendarRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+  protected void renderDays(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
     GuiSprites.icon(guiGraphics, this.leftPos + 7, this.topPos + 25, GuiSprites.ICON_STAR);
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font,
         Component.translatable(
             Constants.TEXT_PREFIX + "progress", this.track.progress(), this.track.length()),
@@ -122,7 +123,7 @@ public class CalendarRewardScreen extends RewardScreen {
     Component streak = this.getStreakText();
     int streakWidth = this.font.width(streak);
     int streakX = this.leftPos + WIDTH - 8 - streakWidth;
-    guiGraphics.drawString(this.font, streak, streakX, this.topPos + 29, TEXT_COLOR, false);
+    guiGraphics.text(this.font, streak, streakX, this.topPos + 29, TEXT_COLOR, false);
     GuiSprites.icon(guiGraphics, streakX - 18, this.topPos + 25, GuiSprites.ICON_FLAME);
 
     List<Day> days = this.track.days();

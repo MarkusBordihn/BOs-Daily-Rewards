@@ -20,7 +20,7 @@
 package de.markusbordihn.dailyrewards.gametest;
 
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createMockPlayer;
-import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolder;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolderAfterPendingWork;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
@@ -39,6 +39,7 @@ import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import de.markusbordihn.dailyrewards.saveddata.ItemStorage;
+import de.markusbordihn.dailyrewards.saveddata.LegacySavedDataFile;
 import de.markusbordihn.dailyrewards.saveddata.RewardSavedData;
 import de.markusbordihn.dailyrewards.saveddata.TrackSavedData;
 import java.io.IOException;
@@ -67,11 +68,12 @@ import net.minecraft.server.players.PlayerList;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.SavedDataStorage;
 
 public class RewardFlowGameTests {
 
   private static final int TICKS_PER_SECOND = 20;
+  private static final int MINECRAFT_1_21_11_DATA_VERSION = 4671;
 
   private RewardFlowGameTests() {}
 
@@ -281,14 +283,13 @@ public class RewardFlowGameTests {
     trackData.put(track.id(), new StoredTrack(track, "template-hash"));
 
     Path dataFolder = null;
+    SavedDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data");
-      writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
-      writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
+      writeSavedData(dataFolder, RewardSavedData.TYPE.id(), rewardData.save(new CompoundTag()));
+      writeSavedData(dataFolder, TrackSavedData.TYPE.id(), trackData.save(new CompoundTag()));
 
-      DimensionDataStorage reloaded =
-          new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess());
+      reloaded = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
           reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
@@ -306,7 +307,7 @@ public class RewardFlowGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
@@ -374,15 +375,24 @@ public class RewardFlowGameTests {
         "The test data does not use the 1.21.1 component layout: " + oldTracks);
 
     Path dataFolder = null;
+    SavedDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data_1211");
-      writeMinecraft1211SavedData(dataFolder, RewardSavedData.FILE_ID, oldRewards);
-      writeMinecraft1211SavedData(dataFolder, TrackSavedData.FILE_ID, oldTracks);
+      writeLegacySavedData(
+          dataFolder,
+          RewardSavedData.FILE_ID,
+          oldRewards,
+          ItemStorage.MINECRAFT_1_21_1_DATA_VERSION);
+      writeLegacySavedData(
+          dataFolder, TrackSavedData.FILE_ID, oldTracks, ItemStorage.MINECRAFT_1_21_1_DATA_VERSION);
 
-      DimensionDataStorage reloaded =
-          new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
-      RewardSavedData loadedRewards = reloaded.computeIfAbsent(RewardSavedData.TYPE);
-      TrackSavedData loadedTracks = reloaded.computeIfAbsent(TrackSavedData.TYPE);
+      reloaded = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
+      RewardSavedData loadedRewards =
+          LegacySavedDataFile.computeIfAbsent(
+              reloaded, dataFolder, RewardSavedData.TYPE, RewardSavedData.FILE_ID);
+      TrackSavedData loadedTracks =
+          LegacySavedDataFile.computeIfAbsent(
+              reloaded, dataFolder, TrackSavedData.TYPE, TrackSavedData.FILE_ID);
 
       helper.assertTrue(
           loadedRewards.profiles().equals(expectedRewards.profiles()),
@@ -397,7 +407,66 @@ public class RewardFlowGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
+    }
+    helper.succeed();
+  }
+
+  public static void worldDataOfMinecraft12111IsUpgraded(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    TrackDefinition track = parseSavedTrack(helper);
+    TrackState progress = grantTwoDays(helper, track);
+    UUID uuid = UUID.randomUUID();
+    RewardSavedData rewardData = new RewardSavedData();
+    rewardData.update(
+        uuid, profile -> profile.withName("Kaworru").withTrack(track.id(), progress));
+    TrackSavedData trackData = new TrackSavedData();
+    trackData.put(track.id(), new StoredTrack(track, "template-hash"));
+    CompoundTag oldRewards = rewardData.save(new CompoundTag());
+    oldRewards.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, MINECRAFT_1_21_11_DATA_VERSION);
+    CompoundTag oldTracks = trackData.save(new CompoundTag());
+    oldTracks.putInt(ItemStorage.ITEM_DATA_VERSION_TAG, MINECRAFT_1_21_11_DATA_VERSION);
+
+    Path dataFolder = null;
+    SavedDataStorage reloaded = null;
+    try {
+      dataFolder = Files.createTempDirectory("daily_rewards_saved_data_12111");
+      writeLegacySavedData(
+          dataFolder, RewardSavedData.FILE_ID, oldRewards, MINECRAFT_1_21_11_DATA_VERSION);
+      writeLegacySavedData(
+          dataFolder, TrackSavedData.FILE_ID, oldTracks, MINECRAFT_1_21_11_DATA_VERSION);
+
+      reloaded = new SavedDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
+      RewardSavedData loadedRewards =
+          LegacySavedDataFile.computeIfAbsent(
+              reloaded, dataFolder, RewardSavedData.TYPE, RewardSavedData.FILE_ID);
+      TrackSavedData loadedTracks =
+          LegacySavedDataFile.computeIfAbsent(
+              reloaded, dataFolder, TrackSavedData.TYPE, TrackSavedData.FILE_ID);
+
+      helper.assertTrue(
+          loadedRewards.profiles().equals(rewardData.profiles()),
+          "1.21.11 player data changed: " + loadedRewards.profiles().get(uuid));
+      helper.assertTrue(
+          loadedTracks.tracks().equals(trackData.tracks()),
+          "1.21.11 track copy changed: " + loadedTracks.tracks().get(track.id()));
+      helper.assertTrue(
+          loadedRewards.isDirty() && loadedTracks.isDirty(),
+          "Upgraded 1.21.11 data is not saved with the current data version");
+      Path rewardDataFile = RewardSavedData.TYPE.id().withSuffix(".dat").resolveAgainst(dataFolder);
+      Path trackDataFile = TrackSavedData.TYPE.id().withSuffix(".dat").resolveAgainst(dataFolder);
+      helper.assertTrue(
+          Files.isRegularFile(rewardDataFile) && Files.isRegularFile(trackDataFile),
+          "1.21.11 data files were not copied to the namespaced data folder");
+      helper.assertTrue(
+          Files.isRegularFile(dataFolder.resolve(RewardSavedData.FILE_ID + ".dat"))
+              && Files.isRegularFile(dataFolder.resolve(TrackSavedData.FILE_ID + ".dat")),
+          "1.21.11 data files were not kept as backup");
+    } catch (IOException exception) {
+      throw new GameTestAssertException(
+          Component.literal("Unable to prepare the data folder: " + exception), 0);
+    } finally {
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
@@ -444,11 +513,12 @@ public class RewardFlowGameTests {
     return compoundTag;
   }
 
-  private static void writeMinecraft1211SavedData(
-      Path dataFolder, String fileId, CompoundTag savedDataTag) throws IOException {
+  private static void writeLegacySavedData(
+      Path dataFolder, String fileId, CompoundTag savedDataTag, int dataVersion)
+      throws IOException {
     CompoundTag fileTag = new CompoundTag();
     fileTag.put("data", savedDataTag);
-    fileTag.putInt("DataVersion", ItemStorage.MINECRAFT_1_21_1_DATA_VERSION);
+    fileTag.putInt("DataVersion", dataVersion);
     NbtIo.writeCompressed(fileTag, dataFolder.resolve(fileId + ".dat"));
   }
 

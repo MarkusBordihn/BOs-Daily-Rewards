@@ -29,7 +29,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
@@ -129,7 +129,7 @@ public class AdventRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderPanel(GuiGraphics guiGraphics) {
+  protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
@@ -156,7 +156,8 @@ public class AdventRewardScreen extends RewardScreen {
   }
 
   @Override
-  protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+  protected void renderDays(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
     List<Day> days = this.track.days();
     if (this.doorOrder.size() != days.size()) {
       this.shuffleDoors();
@@ -260,14 +261,14 @@ public class AdventRewardScreen extends RewardScreen {
     }
   }
 
-  private void renderDoorNumber(GuiGraphics guiGraphics, Day day, int x, int y) {
+  private void renderDoorNumber(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     int number = day.index() + 1;
     int width = GuiSprites.numberWidth(number);
     GuiSprites.brownNumber(
         guiGraphics, x + BRASS_PLATE_CENTER_X - (width + 1) / 2, y + BRASS_PLATE_TEXT_Y, number);
   }
 
-  private void renderSpecialDoorStar(GuiGraphics guiGraphics, Day day, int x, int y) {
+  private void renderSpecialDoorStar(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     if (!day.isSpecial()) {
       return;
     }
@@ -285,7 +286,7 @@ public class AdventRewardScreen extends RewardScreen {
         256);
   }
 
-  private void renderBoardedDoorNumber(GuiGraphics guiGraphics, Day day, int x, int y) {
+  private void renderBoardedDoorNumber(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     int number = day.index() + 1;
     int width = GuiSprites.numberWidth(number);
     int numberX = x + 14 - (width + 1) / 2;

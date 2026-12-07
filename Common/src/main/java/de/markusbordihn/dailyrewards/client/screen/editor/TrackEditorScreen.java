@@ -38,7 +38,7 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -370,9 +370,9 @@ public class TrackEditorScreen extends Screen {
   }
 
   @Override
-  public void renderBackground(
-      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractBackground(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
     this.renderPanel(guiGraphics);
     this.renderHeader(guiGraphics);
     this.renderTrackList(guiGraphics, mouseX, mouseY);
@@ -383,12 +383,13 @@ public class TrackEditorScreen extends Screen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.render(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
     this.renderTooltips(guiGraphics, mouseX, mouseY);
   }
 
-  private void renderPanel(GuiGraphics guiGraphics) {
+  private void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int right = this.leftPos + PANEL_WIDTH;
     int bottom = this.topPos + PANEL_HEIGHT;
     guiGraphics.fill(this.leftPos, this.topPos, right, bottom, COLOR_PANEL_DARK);
@@ -396,13 +397,13 @@ public class TrackEditorScreen extends Screen {
     guiGraphics.fill(this.leftPos + 1, this.topPos + 1, right - 1, bottom - 1, COLOR_PANEL);
   }
 
-  private void renderHeader(GuiGraphics guiGraphics) {
+  private void renderHeader(GuiGraphicsExtractor guiGraphics) {
     Component label =
         this.data.type() == TrackType.MONTHLY
             ? Component.literal(RewardScreen.monthName(this.data.month()))
             : Component.translatable(
                 EDITOR_PREFIX + "page", this.data.page() + 1, this.data.pages());
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font,
         label,
         this.leftPos + GRID_X + (GRID_COLUMNS * CELL_SIZE - this.font.width(label)) / 2,
@@ -410,7 +411,7 @@ public class TrackEditorScreen extends Screen {
         Constants.FONT_COLOR_DARK_GRAY,
         false);
     if (this.data.day(this.selectedDay) != null) {
-      guiGraphics.drawString(
+      guiGraphics.text(
           this.font,
           Component.translatable(EDITOR_PREFIX + "day", this.selectedDay + 1),
           this.leftPos + DETAIL_X,
@@ -420,7 +421,7 @@ public class TrackEditorScreen extends Screen {
     }
   }
 
-  private void renderTrackList(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderTrackList(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     List<TrackInfo> tracks = this.data.tracks();
     int x = this.leftPos + TRACK_LIST_X;
     int y = this.topPos + TRACK_LIST_Y;
@@ -440,8 +441,8 @@ public class TrackEditorScreen extends Screen {
           mouseX, mouseY, x, rowY, TRACK_LIST_WIDTH, TRACK_ROW_HEIGHT)) {
         guiGraphics.fill(x, rowY, x + TRACK_LIST_WIDTH, rowY + TRACK_ROW_HEIGHT, COLOR_HOVER);
       }
-      guiGraphics.renderItem(track.icon(), x + 2, rowY + 2);
-      guiGraphics.drawString(
+      guiGraphics.item(track.icon(), x + 2, rowY + 2);
+      guiGraphics.text(
           this.font,
           TextClipping.clip(this.font, track.title().getString(), TRACK_LIST_WIDTH - 22),
           x + 20,
@@ -451,7 +452,7 @@ public class TrackEditorScreen extends Screen {
     }
   }
 
-  private void renderDayGrid(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderDayGrid(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     for (int cell = 0; cell < GRID_COLUMNS * GRID_ROWS; cell++) {
       int x = this.leftPos + GRID_X + (cell % GRID_COLUMNS) * CELL_SIZE;
       int y = this.topPos + GRID_Y + (cell / GRID_COLUMNS) * CELL_SIZE;
@@ -487,7 +488,7 @@ public class TrackEditorScreen extends Screen {
     };
   }
 
-  private void renderEntries(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderEntries(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     if (this.data.day(this.selectedDay) == null) {
       return;
     }
@@ -511,7 +512,7 @@ public class TrackEditorScreen extends Screen {
     EditorEntry entry = this.selectedEntryOrNull();
     if (entry != null) {
       String count = String.valueOf(entry.count());
-      guiGraphics.drawString(
+      guiGraphics.text(
           this.font,
           count,
           this.leftPos + DETAIL_X + (DETAIL_WIDTH - this.font.width(count)) / 2,
@@ -536,10 +537,10 @@ public class TrackEditorScreen extends Screen {
     return this.font.width(this.getInfoLine()) > INFO_MAX_WIDTH;
   }
 
-  private void renderInfoLine(GuiGraphics guiGraphics) {
+  private void renderInfoLine(GuiGraphicsExtractor guiGraphics) {
     Component info = this.getInfoLine();
     String text = TextClipping.clip(this.font, info.getString(), INFO_MAX_WIDTH);
-    guiGraphics.drawString(
+    guiGraphics.text(
         this.font,
         Component.literal(text).withStyle(info.getStyle()),
         this.leftPos + (PANEL_WIDTH - this.font.width(text)) / 2,
@@ -548,7 +549,7 @@ public class TrackEditorScreen extends Screen {
         false);
   }
 
-  private void renderInventory(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderInventory(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     if (this.minecraft == null || this.minecraft.player == null) {
       return;
     }
@@ -559,8 +560,8 @@ public class TrackEditorScreen extends Screen {
       int y = this.topPos + inventorySlotY(slot);
       renderSlot(guiGraphics, x, y);
       ItemStack itemStack = inventory.getItem(slot);
-      guiGraphics.renderItem(itemStack, x + 1, y + 1);
-      guiGraphics.renderItemDecorations(this.font, itemStack, x + 1, y + 1);
+      guiGraphics.item(itemStack, x + 1, y + 1);
+      guiGraphics.itemDecorations(this.font, itemStack, x + 1, y + 1);
       this.renderHover(guiGraphics, mouseX, mouseY, x + 1, y + 1);
     }
   }
@@ -575,21 +576,21 @@ public class TrackEditorScreen extends Screen {
   }
 
   private void renderEntry(
-      GuiGraphics guiGraphics, EditorEntry entry, int x, int y, boolean dimmed) {
+      GuiGraphicsExtractor guiGraphics, EditorEntry entry, int x, int y, boolean dimmed) {
     if (entry.item().isEmpty()) {
       GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_NONE);
       return;
     }
 
-    guiGraphics.renderItem(entry.item(), x, y);
-    guiGraphics.renderItemDecorations(
+    guiGraphics.item(entry.item(), x, y);
+    guiGraphics.itemDecorations(
         this.font, entry.item(), x, y, entry.count() > 1 ? String.valueOf(entry.count()) : "");
     if (dimmed) {
       guiGraphics.fill(x, y, x + 16, y + 16, COLOR_DIMMED);
     }
   }
 
-  private void renderHover(GuiGraphics guiGraphics, int mouseX, int mouseY, int x, int y) {
+  private void renderHover(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, int x, int y) {
     if (!ScreenInput.isInside(mouseX, mouseY, x, y, 16, 16)) {
       return;
     }
@@ -597,13 +598,13 @@ public class TrackEditorScreen extends Screen {
     guiGraphics.fill(x, y, x + 16, y + 16, COLOR_HOVER);
   }
 
-  private static void renderSlot(GuiGraphics guiGraphics, int x, int y) {
+  private static void renderSlot(GuiGraphicsExtractor guiGraphics, int x, int y) {
     guiGraphics.fill(x, y, x + SLOT_SIZE, y + SLOT_SIZE, COLOR_SLOT_SHADOW);
     guiGraphics.fill(x + 1, y + 1, x + SLOT_SIZE, y + SLOT_SIZE, COLOR_PANEL_LIGHT);
     guiGraphics.fill(x + 1, y + 1, x + SLOT_SIZE - 1, y + SLOT_SIZE - 1, COLOR_SLOT);
   }
 
-  private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderTooltips(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     if (this.isOverClippedInfoLine(mouseX, mouseY)) {
       guiGraphics.setTooltipForNextFrame(
           this.font, this.font.split(this.getInfoLine(), INFO_MAX_WIDTH), mouseX, mouseY);
@@ -682,7 +683,7 @@ public class TrackEditorScreen extends Screen {
     return lines;
   }
 
-  private void renderInventoryTooltip(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderInventoryTooltip(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     int inventorySlot = this.getInventorySlotAt(mouseX, mouseY);
     if (inventorySlot < 0 || this.minecraft == null || this.minecraft.player == null) {
       return;

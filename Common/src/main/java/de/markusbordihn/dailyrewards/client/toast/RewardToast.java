@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -98,7 +98,8 @@ public class RewardToast implements Toast {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, Font font, long timeSinceLastVisible) {
+  public void extractRenderState(
+      GuiGraphicsExtractor guiGraphics, Font font, long timeSinceLastVisible) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         GuiSprites.WIDGETS,
@@ -110,14 +111,14 @@ public class RewardToast implements Toast {
         this.height(),
         256,
         256);
-    guiGraphics.drawString(font, this.title, 30, 7, TITLE_COLOR, false);
-    guiGraphics.drawString(font, this.text, 30, 18, TEXT_COLOR, false);
+    guiGraphics.text(font, this.title, 30, 7, TITLE_COLOR, false);
+    guiGraphics.text(font, this.text, 30, 18, TEXT_COLOR, false);
     if (this.itemStack.isEmpty()) {
       GuiSprites.icon(
           guiGraphics, 8, 9, this.milestone ? GuiSprites.ICON_STAR : GuiSprites.ICON_GIFT);
     } else {
       GuiSprites.rarityFrame(guiGraphics, 7, 8, this.rarity);
-      guiGraphics.renderFakeItem(this.itemStack, 8, 9);
+      guiGraphics.fakeItem(this.itemStack, 8, 9);
     }
     if ((timeSinceLastVisible / 400L) % 2L == 0L) {
       guiGraphics.blit(

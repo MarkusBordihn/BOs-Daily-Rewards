@@ -198,7 +198,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   @DisplayName("Advent calendar appears in December with a claimable day")
   void adventInSeason() {
     client.runCommand("dailyrewards debug time set " + LocalDate.now().getYear() + "-12-02");
-    client.runCommand("dailyrewards debug online @s 30");
+    grantOnlineTimeRewards("advent");
 
     client.runCommand("dailyrewards open advent");
     awaitRewardScreen();
@@ -214,7 +214,7 @@ class TrackScenarioClientTest extends ClientTestBase {
     int year = LocalDate.now().getYear();
 
     client.runCommand("dailyrewards debug time set " + year + "-12-06");
-    client.runCommand("dailyrewards debug online @s 30");
+    grantOnlineTimeRewards("advent");
     client.runCommand("dailyrewards open advent");
     awaitRewardScreen();
     awaitClaimableReward();
@@ -223,7 +223,7 @@ class TrackScenarioClientTest extends ClientTestBase {
 
     client.closeAllScreens();
     client.runCommand("dailyrewards debug time set " + year + "-12-25");
-    client.runCommand("dailyrewards debug online @s 30");
+    grantOnlineTimeRewards("christmas");
     client.runCommand("dailyrewards open christmas");
     awaitRewardScreen();
     awaitClaimableReward();

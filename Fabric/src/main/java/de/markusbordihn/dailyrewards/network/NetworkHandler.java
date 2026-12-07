@@ -43,27 +43,27 @@ import net.minecraft.server.level.ServerPlayer;
 public class NetworkHandler implements NetworkHandlerInterface {
 
   public static void registerNetworkPayloads() {
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(ClientHelloMessage.PAYLOAD_TYPE, ClientHelloMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(CloseRewardScreenMessage.PAYLOAD_TYPE, CloseRewardScreenMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(ClaimRewardMessage.PAYLOAD_TYPE, ClaimRewardMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(OpenRewardScreenMessage.PAYLOAD_TYPE, OpenRewardScreenMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(OpenTrackEditorMessage.PAYLOAD_TYPE, OpenTrackEditorMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(EditTrackDayMessage.PAYLOAD_TYPE, EditTrackDayMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(SetTrackEnabledMessage.PAYLOAD_TYPE, SetTrackEnabledMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playC2S()
+    PayloadTypeRegistry.serverboundPlay()
         .register(CloseTrackEditorMessage.PAYLOAD_TYPE, CloseTrackEditorMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playS2C()
+    PayloadTypeRegistry.clientboundPlay()
         .register(RewardDataMessage.PAYLOAD_TYPE, RewardDataMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playS2C()
+    PayloadTypeRegistry.clientboundPlay()
         .register(RewardToastMessage.PAYLOAD_TYPE, RewardToastMessage.STREAM_CODEC);
-    PayloadTypeRegistry.playS2C()
+    PayloadTypeRegistry.clientboundPlay()
         .register(TrackEditorDataMessage.PAYLOAD_TYPE, TrackEditorDataMessage.STREAM_CODEC);
   }
 

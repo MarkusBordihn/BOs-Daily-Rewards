@@ -21,7 +21,7 @@ package de.markusbordihn.dailyrewards.client.screen;
 
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -159,12 +159,12 @@ public class GuiSprites {
 
   private GuiSprites() {}
 
-  public static void icon(GuiGraphics guiGraphics, int x, int y, int iconX) {
+  public static void icon(GuiGraphicsExtractor guiGraphics, int x, int y, int iconX) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED, WIDGETS, x, y, iconX, ICON_Y, ICON_SIZE, ICON_SIZE, 256, 256);
   }
 
-  public static void switchIcon(GuiGraphics guiGraphics, int x, int y) {
+  public static void switchIcon(GuiGraphicsExtractor guiGraphics, int x, int y) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         WIDGETS,
@@ -179,7 +179,7 @@ public class GuiSprites {
   }
 
   public static void pageChevron(
-      GuiGraphics guiGraphics, int x, int y, boolean forward, boolean hovered) {
+      GuiGraphicsExtractor guiGraphics, int x, int y, boolean forward, boolean hovered) {
     int chevronX;
     if (forward) {
       chevronX = hovered ? PAGE_CHEVRON_RIGHT_HOVERED : PAGE_CHEVRON_RIGHT;
@@ -199,7 +199,7 @@ public class GuiSprites {
         256);
   }
 
-  public static void classicMarker(GuiGraphics guiGraphics, int x, int y, int markerX) {
+  public static void classicMarker(GuiGraphicsExtractor guiGraphics, int x, int y, int markerX) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
         WIDGETS,
@@ -214,7 +214,7 @@ public class GuiSprites {
   }
 
   public static void rarityFrame(
-      GuiGraphics guiGraphics, int x, int y, RewardRarity rarity) {
+      GuiGraphicsExtractor guiGraphics, int x, int y, RewardRarity rarity) {
     if (rarity == RewardRarity.COMMON) {
       return;
     }
@@ -232,7 +232,8 @@ public class GuiSprites {
         256);
   }
 
-  public static void rarityGem(GuiGraphics guiGraphics, int x, int y, RewardRarity rarity) {
+  public static void rarityGem(
+      GuiGraphicsExtractor guiGraphics, int x, int y, RewardRarity rarity) {
     if (rarity == RewardRarity.COMMON) {
       return;
     }
@@ -250,7 +251,8 @@ public class GuiSprites {
         256);
   }
 
-  public static int number(GuiGraphics guiGraphics, int x, int y, int value, boolean light) {
+  public static int number(
+      GuiGraphicsExtractor guiGraphics, int x, int y, int value, boolean light) {
     String text = Integer.toString(Math.max(0, value));
     int cursor = x;
     for (char character : text.toCharArray()) {
@@ -275,7 +277,7 @@ public class GuiSprites {
     return Integer.toString(Math.max(0, value)).length() * DIGIT_STEP - 1;
   }
 
-  public static void brownNumber(GuiGraphics guiGraphics, int x, int y, int value) {
+  public static void brownNumber(GuiGraphicsExtractor guiGraphics, int x, int y, int value) {
     String text = Integer.toString(Math.max(0, value));
     int cursor = x;
     for (char character : text.toCharArray()) {

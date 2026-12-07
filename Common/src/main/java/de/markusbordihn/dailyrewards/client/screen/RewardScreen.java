@@ -41,7 +41,7 @@ import java.util.Locale;
 import java.util.Objects;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
@@ -94,10 +94,10 @@ public abstract class RewardScreen extends Screen {
     return this.panelHeight();
   }
 
-  protected abstract void renderPanel(GuiGraphics guiGraphics);
+  protected abstract void renderPanel(GuiGraphicsExtractor guiGraphics);
 
   protected abstract void renderDays(
-      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick);
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick);
 
   protected abstract Day getDayAt(double mouseX, double mouseY);
 
@@ -298,9 +298,9 @@ public abstract class RewardScreen extends Screen {
   }
 
   @Override
-  public void renderBackground(
-      GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.renderBackground(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractBackground(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
     this.renderTabs(guiGraphics, false);
     this.renderHeaderBanner(guiGraphics);
     this.renderPanel(guiGraphics);
@@ -311,8 +311,9 @@ public abstract class RewardScreen extends Screen {
   }
 
   @Override
-  public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.render(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(
+      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
     if (this.styleButton != null && this.styleButton.visible) {
       GuiSprites.switchIcon(
           guiGraphics, this.styleButton.getX() + 2, this.styleButton.getY() + 2);
@@ -327,7 +328,7 @@ public abstract class RewardScreen extends Screen {
     this.renderTooltips(guiGraphics, mouseX, mouseY);
   }
 
-  private void renderHeaderBanner(GuiGraphics guiGraphics) {
+  private void renderHeaderBanner(GuiGraphicsExtractor guiGraphics) {
     if (this.headerBanner == null) {
       return;
     }
@@ -344,12 +345,12 @@ public abstract class RewardScreen extends Screen {
         HEADER_BANNER_HEIGHT);
   }
 
-  protected void renderTitle(GuiGraphics guiGraphics) {
+  protected void renderTitle(GuiGraphicsExtractor guiGraphics) {
     MutableComponent title = this.track.title().copy();
     if (this.track.type() == TrackType.MONTHLY && this.track.month() > 0) {
       title.append(" - ").append(Component.literal(monthName(this.track.month())));
     }
-    guiGraphics.drawCenteredString(
+    guiGraphics.centeredText(
         this.font,
         title,
         this.leftPos + this.panelWidth() / 2,
@@ -357,7 +358,7 @@ public abstract class RewardScreen extends Screen {
         this.titleColor());
   }
 
-  private void renderTabs(GuiGraphics guiGraphics, boolean activeOnly) {
+  private void renderTabs(GuiGraphicsExtractor guiGraphics, boolean activeOnly) {
     if (!this.hasTabs()) {
       return;
     }
@@ -371,7 +372,7 @@ public abstract class RewardScreen extends Screen {
     }
   }
 
-  private void renderTab(GuiGraphics guiGraphics, Track tabTrack, int x, boolean active) {
+  private void renderTab(GuiGraphicsExtractor guiGraphics, Track tabTrack, int x, boolean active) {
     if (active) {
       guiGraphics.blit(
           RenderPipelines.GUI_TEXTURED,
@@ -397,7 +398,7 @@ public abstract class RewardScreen extends Screen {
           256,
           256);
     }
-    guiGraphics.renderItem(tabTrack.icon(), x + 6, this.tabBaseY() - (active ? 19 : 17));
+    guiGraphics.item(tabTrack.icon(), x + 6, this.tabBaseY() - (active ? 19 : 17));
     if (tabTrack.countClaimable() > 0) {
       guiGraphics.blit(
           RenderPipelines.GUI_TEXTURED,
@@ -413,7 +414,7 @@ public abstract class RewardScreen extends Screen {
     }
   }
 
-  protected void renderTimer(GuiGraphics guiGraphics) {
+  protected void renderTimer(GuiGraphicsExtractor guiGraphics) {
     Component text = this.getShortTimerText();
     if (text == null) {
       return;
@@ -428,7 +429,7 @@ public abstract class RewardScreen extends Screen {
             ? GuiSprites.ICON_SACK
             : GuiSprites.ICON_CLOCK);
     String clipped = TextClipping.clip(this.font, text.getString(), this.getTimerMaxWidth());
-    guiGraphics.drawString(this.font, clipped, x + 18, y, this.timerColor(), this.timerShadow());
+    guiGraphics.text(this.font, clipped, x + 18, y, this.timerColor(), this.timerShadow());
   }
 
   private int getTimerMaxWidth() {
@@ -494,7 +495,7 @@ public abstract class RewardScreen extends Screen {
         Constants.TEXT_PREFIX + "next_reward.in", Messages.formatDuration(seconds));
   }
 
-  private void renderTooltips(GuiGraphics guiGraphics, int mouseX, int mouseY) {
+  private void renderTooltips(GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY) {
     List<Component> lines = this.getHoveredTooltip(mouseX, mouseY);
     if (!lines.isEmpty()) {
       guiGraphics.setComponentTooltipForNextFrame(this.font, lines, mouseX, mouseY);
@@ -651,7 +652,7 @@ public abstract class RewardScreen extends Screen {
     };
   }
 
-  protected void renderDayIcon(GuiGraphics guiGraphics, Day day, int x, int y) {
+  protected void renderDayIcon(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     switch (day.state()) {
       case HIDDEN -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_GIFT);
       case SKIP, SKIPPED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_SKIP);
@@ -678,7 +679,7 @@ public abstract class RewardScreen extends Screen {
     }
   }
 
-  protected void renderRarityGem(GuiGraphics guiGraphics, Day day, int x, int y) {
+  protected void renderRarityGem(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     if (day.isRewardHidden()) {
       return;
     }
@@ -694,22 +695,22 @@ public abstract class RewardScreen extends Screen {
   }
 
   protected void renderItem(
-      GuiGraphics guiGraphics, ItemStack itemStack, int x, int y, boolean dimmed) {
+      GuiGraphicsExtractor guiGraphics, ItemStack itemStack, int x, int y, boolean dimmed) {
     if (itemStack == null || itemStack.isEmpty()) {
       return;
     }
-    guiGraphics.renderItem(itemStack, x, y);
-    guiGraphics.renderItemDecorations(this.font, itemStack, x, y);
+    guiGraphics.item(itemStack, x, y);
+    guiGraphics.itemDecorations(this.font, itemStack, x, y);
     if (dimmed) {
       guiGraphics.fill(x, y, x + 16, y + 16, 0x88606060);
     }
   }
 
-  protected void overlayIcon(GuiGraphics guiGraphics, int x, int y, int iconX) {
+  protected void overlayIcon(GuiGraphicsExtractor guiGraphics, int x, int y, int iconX) {
     GuiSprites.icon(guiGraphics, x, y, iconX);
   }
 
-  protected void renderSparkle(GuiGraphics guiGraphics, int x, int y, int phase) {
+  protected void renderSparkle(GuiGraphicsExtractor guiGraphics, int x, int y, int phase) {
     boolean frameA = ((this.ticks + phase) / 8) % 2 == 0;
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
@@ -725,7 +726,7 @@ public abstract class RewardScreen extends Screen {
   }
 
   protected void blit(
-      GuiGraphics guiGraphics,
+      GuiGraphicsExtractor guiGraphics,
       Identifier texture,
       int x,
       int y,

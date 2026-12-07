@@ -40,7 +40,7 @@ public final class WikiExamples {
   private static final Pattern HEADING = Pattern.compile("^#{2,3} +(.+)$", Pattern.MULTILINE);
   private static final Pattern TABLE_ROW = Pattern.compile("^\\|(.+?)\\|(.+)\\|$", Pattern.MULTILINE);
   private static final Pattern CODE_SPAN = Pattern.compile("`([^`]+)`");
-  private static final String MINECRAFT_VERSION = "1.21.11";
+  private static final String MINECRAFT_VERSION = "26.1.2";
   private static final Pattern VERSION_LABEL =
       Pattern.compile("Minecraft (\\d+(?:\\.\\d+)*)( and newer)?:|\\((\\d+(?:\\.\\d+)*)(\\+)?\\)");
 

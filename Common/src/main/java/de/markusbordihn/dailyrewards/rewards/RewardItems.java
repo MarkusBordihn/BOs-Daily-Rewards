@@ -25,15 +25,19 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.data.rewards.RewardType;
+import de.markusbordihn.dailyrewards.saveddata.ItemStorage;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.arguments.item.ItemInput;
 import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -109,14 +113,19 @@ public class RewardItems {
     if (itemStack == null || itemStack.isEmpty()) {
       return null;
     }
-    String id = BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString();
-    String itemText =
-        new ItemInput(itemStack.getItemHolder(), itemStack.getComponentsPatch())
-            .serialize(registries);
+    Tag componentsTag =
+        DataComponentPatch.CODEC
+            .encodeStart(
+                registries.createSerializationContext(NbtOps.INSTANCE),
+                itemStack.getComponentsPatch())
+            .result()
+            .orElse(null);
     return RewardEntry.item(
-        id,
+        BuiltInRegistries.ITEM.getKey(itemStack.getItem()).toString(),
         itemStack.getCount(),
-        itemText.startsWith(id) ? itemText.substring(id.length()) : null);
+        componentsTag instanceof CompoundTag compoundTag
+            ? ItemStorage.componentsToText(compoundTag)
+            : null);
   }
 
   public static MutableComponent getDisplayName(

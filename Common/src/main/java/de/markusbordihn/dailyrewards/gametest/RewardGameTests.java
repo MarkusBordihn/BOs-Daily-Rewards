@@ -56,6 +56,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -70,6 +71,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
@@ -90,6 +92,7 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
@@ -103,6 +106,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.SavedDataStorage;
 import org.apache.logging.log4j.LogManager;
 
 public class RewardGameTests {
@@ -1001,12 +1005,14 @@ public class RewardGameTests {
     }
   }
 
-  static void writeSavedData(Path dataFolder, String fileId, CompoundTag savedDataTag)
+  static void writeSavedData(Path dataFolder, Identifier id, CompoundTag savedDataTag)
       throws IOException {
     CompoundTag fileTag = new CompoundTag();
     fileTag.put("data", savedDataTag);
     NbtUtils.addCurrentDataVersion(fileTag);
-    NbtIo.writeCompressed(fileTag, dataFolder.resolve(fileId + ".dat"));
+    Path dataFile = id.withSuffix(".dat").resolveAgainst(dataFolder);
+    Files.createDirectories(dataFile.getParent());
+    NbtIo.writeCompressed(fileTag, dataFile);
   }
 
   static void deleteFolder(Path folder) {
@@ -1020,6 +1026,27 @@ public class RewardGameTests {
       }
     } catch (IOException exception) {
       folder.toFile().deleteOnExit();
+    }
+  }
+
+  static void deleteFolderAfterPendingWork(SavedDataStorage storage, Path folder) {
+    try {
+      if (storage != null) {
+        pendingWork(storage).join();
+      }
+    } finally {
+      deleteFolder(folder);
+    }
+  }
+
+  private static CompletableFuture<?> pendingWork(SavedDataStorage storage) {
+    try {
+      Field pendingWriteFuture = SavedDataStorage.class.getDeclaredField("pendingWriteFuture");
+      pendingWriteFuture.setAccessible(true);
+      return (CompletableFuture<?>) pendingWriteFuture.get(storage);
+    } catch (ReflectiveOperationException exception) {
+      throw new GameTestAssertException(
+          Component.literal("Unable to access the saved data storage: " + exception), 0);
     }
   }
 

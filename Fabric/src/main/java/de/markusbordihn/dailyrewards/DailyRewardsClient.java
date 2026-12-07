@@ -26,8 +26,8 @@ import de.markusbordihn.dailyrewards.network.NetworkHandler;
 import de.markusbordihn.dailyrewards.network.message.server.ClientHelloMessage;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
-import net.fabricmc.fabric.api.client.networking.v1.C2SPlayChannelEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ServerboundPlayChannelEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.KeyMapping;
@@ -45,7 +45,7 @@ public class DailyRewardsClient implements ClientModInitializer {
     NetworkHandler.registerClientNetworkMessageHandler();
 
     // Say hello as soon as the server announced our channel (not on vanilla servers).
-    C2SPlayChannelEvents.REGISTER.register(
+    ServerboundPlayChannelEvents.REGISTER.register(
         (handler, sender, client, channels) -> {
           if (channels.contains(ClientHelloMessage.MESSAGE_ID)) {
             client.execute(ClientNetworkHandler::sendHello);
@@ -53,19 +53,19 @@ public class DailyRewardsClient implements ClientModInitializer {
         });
 
     KeyMapping.Category.register(ClientKeyMappings.CATEGORY.id());
-    KeyBindingHelper.registerKeyBinding(ClientKeyMappings.OPEN_REWARD_SCREEN);
+    KeyMappingHelper.registerKeyMapping(ClientKeyMappings.OPEN_REWARD_SCREEN);
     ClientTickEvents.END_CLIENT_TICK.register(ClientKeyMappings::handleClientTick);
     ScreenEvents.AFTER_INIT.register(
         (client, screen, scaledWidth, scaledHeight) -> {
           if (screen instanceof AbstractContainerScreen<?> containerScreen
               && InventoryButton.isShownOn(screen)) {
-            Screens.getButtons(screen)
+            Screens.getWidgets(screen)
                 .add(
                     new InventoryButton(
                         screen,
                         () -> containerScreen.leftPos + containerScreen.imageWidth,
                         () -> containerScreen.topPos));
-            ScreenEvents.beforeRender(screen)
+            ScreenEvents.beforeExtract(screen)
                 .register(
                     (renderedScreen, guiGraphics, mouseX, mouseY, partialTick) ->
                         InventoryButton.updateAll(renderedScreen));
