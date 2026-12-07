@@ -1007,9 +1007,15 @@ public class RewardGameTests {
 
   static void writeSavedData(Path dataFolder, Identifier id, CompoundTag savedDataTag)
       throws IOException {
+    writeSavedData(dataFolder, id, savedDataTag, ItemStorage.currentDataVersion());
+  }
+
+  static void writeSavedData(
+      Path dataFolder, Identifier id, CompoundTag savedDataTag, int dataVersion)
+      throws IOException {
     CompoundTag fileTag = new CompoundTag();
     fileTag.put("data", savedDataTag);
-    NbtUtils.addCurrentDataVersion(fileTag);
+    NbtUtils.addDataVersion(fileTag, dataVersion);
     Path dataFile = id.withSuffix(".dat").resolveAgainst(dataFolder);
     Files.createDirectories(dataFile.getParent());
     NbtIo.writeCompressed(fileTag, dataFile);

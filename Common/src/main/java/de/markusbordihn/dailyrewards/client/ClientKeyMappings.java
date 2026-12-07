@@ -39,7 +39,7 @@ public class ClientKeyMappings {
   public static void handleClientTick(Minecraft minecraft) {
     while (OPEN_REWARD_SCREEN.consumeClick()) {
       if (minecraft.player != null
-          && minecraft.screen == null
+          && minecraft.gui.screen() == null
           && ClientNetworkHandler.canRequestRewardScreen()) {
         ClientNetworkHandler.requestRewardScreen();
       }

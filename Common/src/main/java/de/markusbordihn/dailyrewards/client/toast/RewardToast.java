@@ -82,7 +82,8 @@ public class RewardToast implements Toast {
       RewardRarity rarity,
       boolean milestone) {
     Minecraft.getInstance()
-        .getToastManager()
+        .gui
+        .toastManager()
         .addToast(new RewardToast(trackTitles, day, itemStack, rarity, milestone));
   }
 

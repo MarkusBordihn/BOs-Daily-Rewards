@@ -1,4 +1,4 @@
-# Changelog for Daily Rewards (26.1.2)
+# Changelog for Daily Rewards (26.2)
 
 ## Note
 
@@ -7,7 +7,7 @@ the [GitHub History][history] instead.
 
 ### 6.0.0
 
-⚠️ Complete rewrite for Fabric, Forge and NeoForge 26.1.2. Configs and player progress of 5.x
+⚠️ Complete rewrite for Fabric, Forge and NeoForge 26.2. Configs and player progress of 5.x
 are migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
 
 - Fixed #16, #18, #43 and #44 by reporting invalid config values instead of replacing them.

@@ -8,7 +8,7 @@ modId = "daily_rewards"
 version = "${file.jarVersion}"
 displayName = "Daily Rewards"
 displayURL = "https://www.curseforge.com/minecraft/mc-mods/daily-rewards"
-logoFile = "logo.png"
+iconFile = "logo.png"
 credits = ""
 authors = "Markus Bordihn"
 description = '''Rewards your players for playing: monthly calendars, login streaks and advent calendars with easy JSON configuration, commands and loot tables.'''
@@ -16,13 +16,13 @@ description = '''Rewards your players for playing: monthly calendars, login stre
 [[dependencies.daily_rewards]]
 modId = "neoforge"
 type = "required"
-versionRange = "[26.1.2.120,)"
+versionRange = "[26.2.0.93,)"
 ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.daily_rewards]]
 modId = "minecraft"
 type = "required"
-versionRange = "[26.1.2,26.2)"
+versionRange = "[26.2,26.3)"
 ordering = "NONE"
 side = "BOTH"

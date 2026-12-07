@@ -1,4 +1,4 @@
-name: 26.1.2 Build
+name: 26.2 Build
 
 on: [ push, pull_request ]
 

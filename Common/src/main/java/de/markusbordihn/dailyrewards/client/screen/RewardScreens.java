@@ -42,7 +42,7 @@ public class RewardScreens {
 
   public static void handleRewardData(ClientRewardData data, boolean open) {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.screen instanceof RewardScreen screen) {
+    if (minecraft.gui.screen() instanceof RewardScreen screen) {
       if (open) {
         String selectedTrack = data.getSelectedTrack();
         show(data, selectedTrack.isEmpty() ? screen.getTrackId() : selectedTrack);
@@ -80,7 +80,7 @@ public class RewardScreens {
       track = data.getTracks().get(0);
     }
     ScreenStyle style = resolveStyle(data, track);
-    if (minecraft.screen instanceof RewardScreen screen && screen.getStyle() == style) {
+    if (minecraft.gui.screen() instanceof RewardScreen screen && screen.getStyle() == style) {
       screen.update(data, track);
       return;
     }
@@ -105,7 +105,7 @@ public class RewardScreens {
   private static void setScreen(RewardScreen screen) {
     switching = true;
     try {
-      Minecraft.getInstance().setScreen(screen);
+      Minecraft.getInstance().gui.setScreen(screen);
     } finally {
       switching = false;
     }

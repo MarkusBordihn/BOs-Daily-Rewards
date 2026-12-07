@@ -114,10 +114,10 @@ public class TrackEditorScreen extends Screen {
 
   public static void handleData(TrackEditorData data, boolean open) {
     Minecraft minecraft = Minecraft.getInstance();
-    if (minecraft.screen instanceof TrackEditorScreen editorScreen) {
+    if (minecraft.gui.screen() instanceof TrackEditorScreen editorScreen) {
       editorScreen.update(data);
     } else if (open) {
-      minecraft.setScreen(new TrackEditorScreen(data));
+      minecraft.gui.setScreen(new TrackEditorScreen(data));
     }
   }
 

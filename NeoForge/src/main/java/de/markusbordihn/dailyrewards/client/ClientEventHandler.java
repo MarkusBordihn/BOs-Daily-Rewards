@@ -55,8 +55,8 @@ public class ClientEventHandler {
       event.addListener(
           new InventoryButton(
               screen,
-              () -> containerScreen.getGuiLeft() + containerScreen.getXSize(),
-              containerScreen::getGuiTop));
+              () -> containerScreen.getLeftPos() + containerScreen.getImageWidth(),
+              containerScreen::getTopPos));
     }
   }
 

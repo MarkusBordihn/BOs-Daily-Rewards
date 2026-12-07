@@ -20,5 +20,5 @@ pluginManagement {
   }
 }
 
-rootProject.name = 'Daily Rewards 26.1.2'
+rootProject.name = 'Daily Rewards 26.2'
 include("Common", "Fabric", "Forge", "NeoForge")
