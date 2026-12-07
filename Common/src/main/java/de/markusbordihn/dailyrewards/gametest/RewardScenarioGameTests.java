@@ -24,7 +24,7 @@ import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.registe
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.removeWorldTracks;
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.tickOneSecond;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createMockPlayer;
-import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolder;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolderAfterPendingWork;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.loadPresetTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
@@ -441,13 +441,13 @@ public class RewardScenarioGameTests {
     }
 
     Path dataFolder = null;
+    DimensionDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_shuffle");
       writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
       writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
-      DimensionDataStorage reloaded =
-          new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess());
+      reloaded =
+          new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
           reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
@@ -474,7 +474,7 @@ public class RewardScenarioGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
@@ -541,18 +541,18 @@ public class RewardScenarioGameTests {
     RewardSavedData rewardData = new RewardSavedData();
     rewardData.update(uuid, emptyProfile -> profile);
     Path dataFolder = null;
+    DimensionDataStorage storage = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_profile");
       writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
-      return new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess())
-          .computeIfAbsent(RewardSavedData.TYPE)
-          .profile(uuid);
+      storage =
+          new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
+      return storage.computeIfAbsent(RewardSavedData.TYPE).profile(uuid);
     } catch (IOException exception) {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(storage, dataFolder);
     }
   }
 }

@@ -56,6 +56,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -70,6 +71,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponentPatch;
@@ -103,6 +105,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import org.apache.logging.log4j.LogManager;
 
 public class RewardGameTests {
@@ -1020,6 +1023,27 @@ public class RewardGameTests {
       }
     } catch (IOException exception) {
       folder.toFile().deleteOnExit();
+    }
+  }
+
+  static void deleteFolderAfterPendingWork(DimensionDataStorage storage, Path folder) {
+    try {
+      if (storage != null) {
+        pendingWork(storage).join();
+      }
+    } finally {
+      deleteFolder(folder);
+    }
+  }
+
+  private static CompletableFuture<?> pendingWork(DimensionDataStorage storage) {
+    try {
+      Field pendingWriteFuture = DimensionDataStorage.class.getDeclaredField("pendingWriteFuture");
+      pendingWriteFuture.setAccessible(true);
+      return (CompletableFuture<?>) pendingWriteFuture.get(storage);
+    } catch (ReflectiveOperationException exception) {
+      throw new GameTestAssertException(
+          Component.literal("Unable to access the saved data storage: " + exception), 0);
     }
   }
 

@@ -113,10 +113,14 @@ class TooltipToastControlsClientTest extends ClientTestBase {
         return widget.get();
       }
 
-      client.input().mouseScroll(Parameters.of().with("delta", SCROLL_STEP_DELTA));
-      client.await(Until.settled(2));
+      scrollOneStep();
     }
     return fail("No unclipped widget " + locator + " after scrolling: " + client.widgets());
+  }
+
+  private static void scrollOneStep() {
+    client.input().mouseScroll(Parameters.of().with("delta", SCROLL_STEP_DELTA));
+    client.await(Until.settled(2));
   }
 
   @Test
@@ -152,6 +156,8 @@ class TooltipToastControlsClientTest extends ClientTestBase {
     client.clickAndAwaitScreen(By.translationKey("controls.keybinds"));
 
     client.hover(By.role("list"));
+    scrollToUnclippedWidget(By.translationKey(KEY_CATEGORY_KEY));
+    scrollOneStep();
     GuiWidget category = scrollToUnclippedWidget(By.translationKey(KEY_CATEGORY_KEY));
     assertEquals(Optional.of("Daily Rewards"), category.text(), category::toString);
     client.saveScreenshot("feedback/key_binds_category");

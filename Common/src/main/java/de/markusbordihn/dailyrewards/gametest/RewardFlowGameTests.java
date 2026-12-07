@@ -20,7 +20,7 @@
 package de.markusbordihn.dailyrewards.gametest;
 
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createMockPlayer;
-import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolder;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolderAfterPendingWork;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
@@ -281,14 +281,14 @@ public class RewardFlowGameTests {
     trackData.put(track.id(), new StoredTrack(track, "template-hash"));
 
     Path dataFolder = null;
+    DimensionDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data");
       writeSavedData(dataFolder, RewardSavedData.FILE_ID, rewardData.save(new CompoundTag()));
       writeSavedData(dataFolder, TrackSavedData.FILE_ID, trackData.save(new CompoundTag()));
 
-      DimensionDataStorage reloaded =
-          new DimensionDataStorage(
-              dataFolder, server.getFixerUpper(), server.registryAccess());
+      reloaded =
+          new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards =
           reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks =
@@ -306,7 +306,7 @@ public class RewardFlowGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
@@ -374,12 +374,13 @@ public class RewardFlowGameTests {
         "The test data does not use the 1.21.1 component layout: " + oldTracks);
 
     Path dataFolder = null;
+    DimensionDataStorage reloaded = null;
     try {
       dataFolder = Files.createTempDirectory("daily_rewards_saved_data_1211");
       writeMinecraft1211SavedData(dataFolder, RewardSavedData.FILE_ID, oldRewards);
       writeMinecraft1211SavedData(dataFolder, TrackSavedData.FILE_ID, oldTracks);
 
-      DimensionDataStorage reloaded =
+      reloaded =
           new DimensionDataStorage(dataFolder, server.getFixerUpper(), server.registryAccess());
       RewardSavedData loadedRewards = reloaded.computeIfAbsent(RewardSavedData.TYPE);
       TrackSavedData loadedTracks = reloaded.computeIfAbsent(TrackSavedData.TYPE);
@@ -397,7 +398,7 @@ public class RewardFlowGameTests {
       throw new GameTestAssertException(
           Component.literal("Unable to prepare the data folder: " + exception), 0);
     } finally {
-      deleteFolder(dataFolder);
+      deleteFolderAfterPendingWork(reloaded, dataFolder);
     }
     helper.succeed();
   }
