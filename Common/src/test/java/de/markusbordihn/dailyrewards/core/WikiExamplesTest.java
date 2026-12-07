@@ -67,7 +67,9 @@ class WikiExamplesTest {
   private static final Pattern HEADING = Pattern.compile("^#{2,3} +(.+)$", Pattern.MULTILINE);
   private static final Pattern TABLE_ROW = Pattern.compile("^\\|(.+?)\\|(.+)\\|$", Pattern.MULTILINE);
   private static final Pattern CODE_SPAN = Pattern.compile("`([^`]+)`");
-  private static final String OTHER_MINECRAFT_VERSION = "1.21.1";
+  private static final String MINECRAFT_VERSION = "1.20.1";
+  private static final Pattern VERSION_LABEL =
+      Pattern.compile("Minecraft (\\d+(?:\\.\\d+)*)( and newer)?:|\\((\\d+(?:\\.\\d+)*)(\\+)?\\)");
   private static final LocalDate MONDAY = LocalDate.of(2027, 1, 4);
   private static final long SEED = 42L;
 
@@ -99,6 +101,32 @@ class WikiExamplesTest {
     }
   }
 
+  private static boolean isForMinecraftVersion(String label, String minecraftVersion) {
+    Matcher labelMatcher = VERSION_LABEL.matcher(label);
+    if (!labelMatcher.find()) {
+      return true;
+    }
+
+    String labelVersion =
+        labelMatcher.group(1) != null ? labelMatcher.group(1) : labelMatcher.group(3);
+    boolean andNewer = labelMatcher.group(2) != null || labelMatcher.group(4) != null;
+    int comparison = compareVersions(minecraftVersion, labelVersion);
+    return andNewer ? comparison >= 0 : comparison == 0;
+  }
+
+  private static int compareVersions(String version, String otherVersion) {
+    String[] parts = version.split("\\.");
+    String[] otherParts = otherVersion.split("\\.");
+    for (int i = 0; i < Math.max(parts.length, otherParts.length); i++) {
+      int part = i < parts.length ? Integer.parseInt(parts[i]) : 0;
+      int otherPart = i < otherParts.length ? Integer.parseInt(otherParts[i]) : 0;
+      if (part != otherPart) {
+        return Integer.compare(part, otherPart);
+      }
+    }
+    return 0;
+  }
+
   private static List<WikiBlock> blocks(String page, String language) {
     String markdown = markdown(page);
     Matcher blockMatcher =
@@ -107,7 +135,7 @@ class WikiExamplesTest {
     while (blockMatcher.find()) {
       String textBeforeBlock = markdown.substring(0, blockMatcher.start()).stripTrailing();
       String lineBeforeBlock = textBeforeBlock.substring(textBeforeBlock.lastIndexOf('\n') + 1);
-      if (lineBeforeBlock.contains(OTHER_MINECRAFT_VERSION)) {
+      if (!isForMinecraftVersion(lineBeforeBlock, MINECRAFT_VERSION)) {
         continue;
       }
 
@@ -245,13 +273,27 @@ class WikiExamplesTest {
   }
 
   @Test
+  @DisplayName("Version labels apply to their version, with \"and newer\" or + also to newer ones")
+  void versionLabelsApplyToTheirMinecraftVersion() {
+    assertTrue(isForMinecraftVersion("Item with name and rarity", "1.20.1"));
+    assertTrue(isForMinecraftVersion("Minecraft 1.20.1:", "1.20.1"));
+    assertFalse(isForMinecraftVersion("Minecraft 1.21.1:", "1.21.11"));
+    assertTrue(isForMinecraftVersion("Minecraft 1.21.11 and newer:", "1.21.11"));
+    assertTrue(isForMinecraftVersion("Minecraft 1.21.11 and newer:", "26.1"));
+    assertFalse(isForMinecraftVersion("Minecraft 1.21.11 and newer:", "1.21.2"));
+    assertFalse(isForMinecraftVersion("Item with NBT (1.20.1)", "1.21.1"));
+    assertTrue(isForMinecraftVersion("Item with components (1.21.1+)", "1.21.11"));
+    assertFalse(isForMinecraftVersion("Item with components (1.21.1+)", "1.20.1"));
+  }
+
+  @Test
   @DisplayName("Every reward format example of the wiki table parses without problems")
   void everyRewardFormatExampleParsesWithoutProblems() {
     Matcher rowMatcher = TABLE_ROW.matcher(markdown("Rewards-and-Rarities.md"));
     int examples = 0;
     while (rowMatcher.find()) {
       String rewardName = rowMatcher.group(1).trim();
-      if (rewardName.contains(OTHER_MINECRAFT_VERSION)) {
+      if (!isForMinecraftVersion(rewardName, MINECRAFT_VERSION)) {
         continue;
       }
 
