@@ -49,7 +49,7 @@ class RewardScreenClientTest extends ClientTestBase {
   }
 
   private static void grantTodaysReward() {
-    client.runCommand("dailyrewards debug online @s 30");
+    grantOnlineTimeRewards("monthly");
     awaitClaimableReward();
   }
 
@@ -134,7 +134,8 @@ class RewardScreenClientTest extends ClientTestBase {
   @DisplayName("Claim all claims today's reward and the next day's reward")
   void claimAllClaimsRewardsOverTwoDays() {
     claimRewardsGrantedBeforeTest();
-    openRewardScreen();
+    client.runCommand("dailyrewards open monthly");
+    awaitRewardScreen();
     client.saveScreenshot("claim/day_1_waiting");
 
     grantTodaysReward();

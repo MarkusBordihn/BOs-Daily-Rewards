@@ -40,7 +40,9 @@ public final class WikiExamples {
   private static final Pattern HEADING = Pattern.compile("^#{2,3} +(.+)$", Pattern.MULTILINE);
   private static final Pattern TABLE_ROW = Pattern.compile("^\\|(.+?)\\|(.+)\\|$", Pattern.MULTILINE);
   private static final Pattern CODE_SPAN = Pattern.compile("`([^`]+)`");
-  private static final String OTHER_MINECRAFT_VERSION = "1.20.1";
+  private static final String MINECRAFT_VERSION = "1.21.1";
+  private static final Pattern VERSION_LABEL =
+      Pattern.compile("Minecraft (\\d+(?:\\.\\d+)*)( and newer)?:|\\((\\d+(?:\\.\\d+)*)(\\+)?\\)");
 
   private WikiExamples() {}
 
@@ -76,6 +78,32 @@ public final class WikiExamples {
     }
   }
 
+  public static boolean isForMinecraftVersion(String label, String minecraftVersion) {
+    Matcher labelMatcher = VERSION_LABEL.matcher(label);
+    if (!labelMatcher.find()) {
+      return true;
+    }
+
+    String labelVersion =
+        labelMatcher.group(1) != null ? labelMatcher.group(1) : labelMatcher.group(3);
+    boolean andNewer = labelMatcher.group(2) != null || labelMatcher.group(4) != null;
+    int comparison = compareVersions(minecraftVersion, labelVersion);
+    return andNewer ? comparison >= 0 : comparison == 0;
+  }
+
+  private static int compareVersions(String version, String otherVersion) {
+    String[] parts = version.split("\\.");
+    String[] otherParts = otherVersion.split("\\.");
+    for (int i = 0; i < Math.max(parts.length, otherParts.length); i++) {
+      int part = i < parts.length ? Integer.parseInt(parts[i]) : 0;
+      int otherPart = i < otherParts.length ? Integer.parseInt(otherParts[i]) : 0;
+      if (part != otherPart) {
+        return Integer.compare(part, otherPart);
+      }
+    }
+    return 0;
+  }
+
   public static List<Block> blocks(String page, String language) {
     String markdown = markdown(page);
     Matcher blockMatcher =
@@ -84,7 +112,7 @@ public final class WikiExamples {
     while (blockMatcher.find()) {
       String textBeforeBlock = markdown.substring(0, blockMatcher.start()).stripTrailing();
       String lineBeforeBlock = textBeforeBlock.substring(textBeforeBlock.lastIndexOf('\n') + 1);
-      if (lineBeforeBlock.contains(OTHER_MINECRAFT_VERSION)) {
+      if (!isForMinecraftVersion(lineBeforeBlock, MINECRAFT_VERSION)) {
         continue;
       }
 
@@ -110,7 +138,7 @@ public final class WikiExamples {
     List<Block> result = new ArrayList<>();
     while (rowMatcher.find()) {
       String rewardName = rowMatcher.group(1).trim();
-      if (rewardName.contains(OTHER_MINECRAFT_VERSION)) {
+      if (!isForMinecraftVersion(rewardName, MINECRAFT_VERSION)) {
         continue;
       }
 

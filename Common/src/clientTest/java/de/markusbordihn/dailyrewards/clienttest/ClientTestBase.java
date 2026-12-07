@@ -23,6 +23,7 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.EventRecorder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuilder;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameLog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
 import java.io.IOException;
@@ -35,6 +36,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -130,6 +132,14 @@ abstract class ClientTestBase {
 
   static void awaitClaimableReward() {
     client.await(Until.widgetEnabled(By.translationKey(CLAIM_ALL_COUNT_KEY)));
+  }
+
+  static void grantOnlineTimeRewards(String awaitedTrackId) {
+    GameLog.Mark beforeGrant = client.gameLog().mark();
+    client.runCommand("dailyrewards debug online @s 30");
+    client.awaitLogLine(
+        beforeGrant, Pattern.compile("Granted " + Pattern.quote(awaitedTrackId) + " day"));
+    client.await(Until.settled(5));
   }
 
   static boolean postsChatMessage(Runnable action, String text, Duration timeout) {

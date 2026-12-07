@@ -153,6 +153,20 @@ class WikiExamplesTest {
   }
 
   @Test
+  @DisplayName("Version labels apply to their version, with \"and newer\" or + also to newer ones")
+  void versionLabelsApplyToTheirMinecraftVersion() {
+    assertTrue(WikiExamples.isForMinecraftVersion("Item with name and rarity", "1.20.1"));
+    assertTrue(WikiExamples.isForMinecraftVersion("Minecraft 1.20.1:", "1.20.1"));
+    assertFalse(WikiExamples.isForMinecraftVersion("Minecraft 1.21.1:", "1.21.11"));
+    assertTrue(WikiExamples.isForMinecraftVersion("Minecraft 1.21.11 and newer:", "1.21.11"));
+    assertTrue(WikiExamples.isForMinecraftVersion("Minecraft 1.21.11 and newer:", "26.1"));
+    assertFalse(WikiExamples.isForMinecraftVersion("Minecraft 1.21.11 and newer:", "1.21.2"));
+    assertFalse(WikiExamples.isForMinecraftVersion("Item with NBT (1.20.1)", "1.21.1"));
+    assertTrue(WikiExamples.isForMinecraftVersion("Item with components (1.21.1+)", "1.21.11"));
+    assertFalse(WikiExamples.isForMinecraftVersion("Item with components (1.21.1+)", "1.20.1"));
+  }
+
+  @Test
   @DisplayName("Every reward format example of the wiki table parses without problems")
   void everyRewardFormatExampleParsesWithoutProblems() {
     List<WikiExamples.Block> examples = WikiExamples.rewardFormatExamples();
