@@ -26,7 +26,7 @@ automatically on the first start, please make a backup of your world and config 
 - **Welcome package:** Rewards for the first played days, given only once.
 - **Rewards:** Items (with NBT), commands, loot tables and experience, several per day.
 - **Rarities:** From common to legendary, rarer pools unlock after more played days.
-- **Screens:** Calendar, streak path, advent calendar, banner view and the classic 5.x screens.
+- **Screens:** Calendar, streak path, door calendar, banner view and the classic 5.x screens.
 - **Banners:** Own header images per track, added with a resource pack.
 - **Notifications:** Toast and chat messages, "claim all", unclaimed rewards are not lost.
 - **Easy setup:** Presets which work without any setup, `/dailyrewards reload`, data packs.
@@ -40,9 +40,9 @@ automatically on the first start, please make a backup of your world and config 
 | --- | --- |
 | ![Calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/calendar_screen.png) | ![Streak](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/streak_screen.png) |
 
-| Advent calendar | Banner |
+| Door calendar | Banner |
 | --- | --- |
-| ![Advent calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/advent_screen.png) | ![Banner](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/banner_screen.png) |
+| ![Door calendar](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/door_calendar.png) | ![Banner](https://raw.githubusercontent.com/wiki/MarkusBordihn/BOs-Daily-Rewards/images/banner_screen.png) |
 
 | Classic (5.x look) | Track editor |
 | --- | --- |

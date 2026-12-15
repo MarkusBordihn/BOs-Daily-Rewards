@@ -32,8 +32,6 @@ public enum DayState {
   MISSED,
   SKIPPED,
   SKIP,
-  LOCKED,
-  UNLOCKED,
   EMPTY;
 
   private final String serializedName = this.name().toLowerCase(Locale.ROOT);
@@ -43,7 +41,7 @@ public enum DayState {
   }
 
   public boolean isPast() {
-    return this == CLAIMED || this == CLAIMABLE || this == SKIPPED || this == UNLOCKED;
+    return this == CLAIMED || this == CLAIMABLE || this == SKIPPED;
   }
 
   public String id() {

@@ -49,7 +49,7 @@ public class ClientRewardData {
   private final ClassicView classicView;
   private final long receivedAt;
 
-  private ClientRewardData(CompoundTag payload) {
+  private ClientRewardData(CompoundTag payload, HolderLookup.Provider registries) {
     this.receivedAt = System.currentTimeMillis();
     this.selectedTrack = payload.getString(NetworkMessages.KEY_TRACK);
     this.allowSwitch = payload.getBoolean(NetworkMessages.KEY_ALLOW_SWITCH);
@@ -59,16 +59,20 @@ public class ClientRewardData {
         ClassicView.parse(payload.getString(NetworkMessages.KEY_CLASSIC_VIEW), ClassicView.COMPACT);
     ListTag trackList = payload.getList(NetworkMessages.KEY_TRACKS, Tag.TAG_COMPOUND);
     for (int index = 0; index < trackList.size(); index++) {
-      this.tracks.add(new Track(trackList.getCompound(index), this.receivedAt));
+      this.tracks.add(new Track(trackList.getCompound(index), this.receivedAt, registries));
     }
     ListTag olderList = payload.getList(NetworkMessages.KEY_OLDER, Tag.TAG_COMPOUND);
     for (int index = 0; index < olderList.size(); index++) {
-      this.olderRewards.add(new OlderReward(olderList.getCompound(index)));
+      this.olderRewards.add(new OlderReward(olderList.getCompound(index), registries));
     }
   }
 
   public static ClientRewardData parse(CompoundTag payload) {
-    return new ClientRewardData(payload);
+    return parse(payload, registries());
+  }
+
+  public static ClientRewardData parse(CompoundTag payload, HolderLookup.Provider registries) {
+    return new ClientRewardData(payload, registries);
   }
 
   static HolderLookup.Provider registries() {
@@ -81,22 +85,30 @@ public class ClientRewardData {
   }
 
   public static Component parseComponent(String json) {
+    return parseComponent(json, registries());
+  }
+
+  static List<Component> parseLines(ListTag lines) {
+    return parseLines(lines, registries());
+  }
+
+  private static Component parseComponent(String json, HolderLookup.Provider registries) {
     if (json == null || json.isEmpty()) {
       return Component.empty();
     }
 
     try {
-      Component component = Component.Serializer.fromJson(json, registries());
+      Component component = Component.Serializer.fromJson(json, registries);
       return component == null ? Component.empty() : component;
     } catch (RuntimeException exception) {
       return Component.literal(json);
     }
   }
 
-  static List<Component> parseLines(ListTag lines) {
+  private static List<Component> parseLines(ListTag lines, HolderLookup.Provider registries) {
     List<Component> result = new ArrayList<>();
     for (int index = 0; index < lines.size(); index++) {
-      result.add(parseComponent(lines.getString(index)));
+      result.add(parseComponent(lines.getString(index), registries));
     }
     return result;
   }
@@ -114,8 +126,12 @@ public class ClientRewardData {
     return null;
   }
 
-  public List<OlderReward> getOlderRewards() {
-    return this.olderRewards;
+  public List<OlderReward> getOlderRewardsShownOn(String trackId) {
+    return this.olderRewards.stream()
+        .filter(
+            olderReward ->
+                olderReward.track().equals(trackId) || this.getTrack(olderReward.track()) == null)
+        .toList();
   }
 
   public String getSelectedTrack() {
@@ -153,6 +169,8 @@ public class ClientRewardData {
       TrackType type,
       ScreenStyle style,
       String banner,
+      String theme,
+      boolean shuffleDoors,
       MissedDayPolicy missedDays,
       int progress,
       int length,
@@ -170,14 +188,16 @@ public class ClientRewardData {
       String eventEnd,
       List<Day> days) {
 
-    Track(CompoundTag tag, long receivedAt) {
+    Track(CompoundTag tag, long receivedAt, HolderLookup.Provider registries) {
       this(
           tag.getString("Id"),
-          parseComponent(tag.getString("Title")),
-          parseItemStack(tag.getCompound("Icon")),
+          parseComponent(tag.getString("Title"), registries),
+          ItemStack.parseOptional(registries, tag.getCompound("Icon")),
           TrackType.parse(tag.getString("Type"), TrackType.MONTHLY),
           ScreenStyle.parse(tag.getString("Style"), ScreenStyle.CALENDAR),
           tag.getString("Banner"),
+          tag.getString("Theme"),
+          tag.getBoolean("ShuffleDoors"),
           MissedDayPolicy.parse(tag.getString("Missed"), MissedDayPolicy.KEEP),
           tag.getInt("Progress"),
           tag.getInt("Length"),
@@ -193,13 +213,13 @@ public class ClientRewardData {
           receivedAt,
           tag.getString("EventStart"),
           tag.getString("EventEnd"),
-          parseDays(tag.getList("Days", Tag.TAG_COMPOUND)));
+          parseDays(tag.getList("Days", Tag.TAG_COMPOUND), registries));
     }
 
-    private static List<Day> parseDays(ListTag dayList) {
+    private static List<Day> parseDays(ListTag dayList, HolderLookup.Provider registries) {
       List<Day> days = new ArrayList<>();
       for (int index = 0; index < dayList.size(); index++) {
-        days.add(new Day(index, dayList.getCompound(index)));
+        days.add(new Day(index, dayList.getCompound(index), registries));
       }
       return List.copyOf(days);
     }
@@ -208,6 +228,9 @@ public class ClientRewardData {
       int count = 0;
       for (Day day : this.days) {
         if (day.state() == DayState.CLAIMABLE) {
+          count++;
+        }
+        if (day.milestoneReady()) {
           count++;
         }
       }
@@ -240,17 +263,21 @@ public class ClientRewardData {
       List<Component> lines,
       RewardRarity rarity,
       int milestone,
+      boolean milestoneReady,
       boolean special,
       boolean rewardWithheld) {
 
-    Day(int index, CompoundTag tag) {
+    Day(int index, CompoundTag tag, HolderLookup.Provider registries) {
       this(
           index,
           DayState.parse(tag.getString("State")),
-          tag.contains("Item") ? parseItemStack(tag.getCompound("Item")) : ItemStack.EMPTY,
-          parseLines(tag.getList("Lines", Tag.TAG_STRING)),
+          tag.contains("Item")
+              ? ItemStack.parseOptional(registries, tag.getCompound("Item"))
+              : ItemStack.EMPTY,
+          parseLines(tag.getList("Lines", Tag.TAG_STRING), registries),
           RewardRarity.parse(tag.getString("Rarity")),
           tag.getInt("Milestone"),
+          tag.getBoolean("MilestoneReady"),
           tag.getBoolean("Special"),
           !tag.contains("Item"));
     }
@@ -266,20 +293,19 @@ public class ClientRewardData {
     public boolean isRewardHidden() {
       return this.rewardWithheld
           && this.state != DayState.SKIP
-          && this.state != DayState.LOCKED
           && this.state != DayState.EMPTY;
     }
   }
 
   public record OlderReward(
       String track, String period, int day, ItemStack item, List<Component> lines) {
-    OlderReward(CompoundTag tag) {
+    OlderReward(CompoundTag tag, HolderLookup.Provider registries) {
       this(
           tag.getString("Track"),
           tag.getString("Period"),
           tag.getInt("Day"),
-          parseItemStack(tag.getCompound("Item")),
-          parseLines(tag.getList("Lines", Tag.TAG_STRING)));
+          ItemStack.parseOptional(registries, tag.getCompound("Item")),
+          parseLines(tag.getList("Lines", Tag.TAG_STRING), registries));
     }
   }
 }

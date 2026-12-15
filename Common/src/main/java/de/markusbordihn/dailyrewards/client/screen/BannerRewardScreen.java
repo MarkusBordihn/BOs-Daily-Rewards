@@ -27,6 +27,7 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
 import java.time.LocalDate;
+import java.time.format.TextStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -235,7 +236,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitPanel(GuiGraphics guiGraphics, int y, int v, int height) {
     guiGraphics.blit(
-        GuiSprites.BANNER,
+        this.panelTexture,
         this.leftPos,
         this.topPos + y,
         0,
@@ -259,7 +260,7 @@ public class BannerRewardScreen extends RewardScreen {
           switch (day.state()) {
             case TODAY -> TILE_TODAY;
             case CLAIMABLE -> TILE_CLAIMABLE;
-            case CLAIMED, SKIPPED, UNLOCKED -> TILE_CLAIMED;
+            case CLAIMED, SKIPPED -> TILE_CLAIMED;
             case MISSED -> TILE_MISSED;
             case EMPTY -> TILE_EMPTY;
             default -> TILE_NORMAL;
@@ -284,7 +285,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitTile(GuiGraphics guiGraphics, int x, int y, int u, int v) {
     guiGraphics.blit(
-        GuiSprites.BANNER,
+        this.panelTexture,
         x,
         y,
         TILE_U + u,
@@ -296,22 +297,20 @@ public class BannerRewardScreen extends RewardScreen {
   }
 
   private void renderInfoBar(GuiGraphics guiGraphics) {
-    int iconY = this.topPos + INFO_Y + 1;
-    int textY = this.topPos + INFO_Y + 5;
-    GuiSprites.icon(guiGraphics, this.leftPos + 7, iconY, GuiSprites.ICON_STAR);
-    Component progress =
-        Component.translatable(
-            Constants.TEXT_PREFIX + "progress", this.track.progress(), this.track.days().size());
-    guiGraphics.drawString(this.font, progress, this.leftPos + 25, textY, TEXT_LIGHT, false);
-    Component period = this.getEventPeriod();
-    Component status = period != null ? period : this.getStreakText();
-    int statusX = this.leftPos + WIDTH - 8 - this.font.width(status);
-    guiGraphics.drawString(this.font, status, statusX, textY, TEXT_LIGHT, false);
-    GuiSprites.icon(
+    Component status = this.getEventPeriod();
+    int statusIcon = GuiSprites.ICON_CLOCK;
+    if (status == null) {
+      status = this.getStreakText();
+      statusIcon = GuiSprites.ICON_FLAME;
+    }
+    this.renderInfoLine(
         guiGraphics,
-        statusX - 18,
-        iconY,
-        period != null ? GuiSprites.ICON_CLOCK : GuiSprites.ICON_FLAME);
+        this.topPos + INFO_Y + 5,
+        GuiSprites.ICON_STAR,
+        progressText(this.track),
+        statusIcon,
+        status,
+        TEXT_LIGHT);
   }
 
   private Component getEventPeriod() {
@@ -327,11 +326,11 @@ public class BannerRewardScreen extends RewardScreen {
       return Component.literal(
           start.getDayOfMonth()
               + ". "
-              + monthName(start.getMonthValue())
+              + monthName(start.getMonthValue(), TextStyle.SHORT)
               + " - "
               + end.getDayOfMonth()
               + ". "
-              + monthName(end.getMonthValue()));
+              + monthName(end.getMonthValue(), TextStyle.SHORT));
     } catch (RuntimeException exception) {
       return null;
     }

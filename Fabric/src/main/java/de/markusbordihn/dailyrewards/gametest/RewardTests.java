@@ -185,6 +185,16 @@ public class RewardTests {
   }
 
   @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void clickOnMilestoneDayClaimsTheMilestone(GameTestHelper helper) {
+    RewardScenarioGameTests.clickOnMilestoneDayClaimsTheMilestone(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void olderRewardsShowOnlyOnTheirOwnTrack(GameTestHelper helper) {
+    RewardScenarioGameTests.olderRewardsShowOnlyOnTheirOwnTrack(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
   public void editedRewardKeepsGrantedPendingReward(GameTestHelper helper) {
     RewardScenarioGameTests.editedRewardKeepsGrantedPendingReward(helper);
   }
@@ -192,5 +202,30 @@ public class RewardTests {
   @GameTest(template = "daily_rewards:gametest.3x3x3")
   public void shuffledPlanStaysStableAfterSaveAndLoad(GameTestHelper helper) {
     RewardScenarioGameTests.shuffledPlanStaysStableAfterSaveAndLoad(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void newPlayersOnlyTrackSkipsReturningPlayers(GameTestHelper helper) {
+    RewardOptionGameTests.newPlayersOnlyTrackSkipsReturningPlayers(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void debugReadyMakesTheDayClaimable(GameTestHelper helper) {
+    RewardOptionGameTests.debugReadyMakesTheDayClaimable(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void debugToastGrantsNothing(GameTestHelper helper) {
+    RewardOptionGameTests.debugToastGrantsNothing(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3", batch = "daily_rewards_debug_time")
+  public void turningTheTimeBackUnlocksTheTrack(GameTestHelper helper) {
+    RewardOptionGameTests.turningTheTimeBackUnlocksTheTrack(helper);
+  }
+
+  @GameTest(template = "daily_rewards:gametest.3x3x3")
+  public void themeAndDoorOrderAreSentToTheClient(GameTestHelper helper) {
+    RewardOptionGameTests.themeAndDoorOrderAreSentToTheClient(helper);
   }
 }

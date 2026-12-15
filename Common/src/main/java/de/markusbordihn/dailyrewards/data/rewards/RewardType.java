@@ -28,12 +28,18 @@ public enum RewardType {
   LOOT_TABLE,
   XP,
   SKIP_DAY,
-  LOCK_DAY,
   EMPTY;
+
+  // lock_day was removed in 6.1.0, tracks and 5.x configs that still use it get a skip day.
+  public static final String REMOVED_LOCK_DAY_ID = "lock_day";
 
   private final String serializedName = this.name().toLowerCase(Locale.ROOT);
 
   public static RewardType parse(String value) {
+    if (value != null && REMOVED_LOCK_DAY_ID.equals(value.trim().toLowerCase(Locale.ROOT))) {
+      return SKIP_DAY;
+    }
+
     return LenientEnums.parse(RewardType.class, value, EMPTY);
   }
 

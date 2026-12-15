@@ -25,7 +25,10 @@ import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientBuild
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameClientExtension;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameLog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiBounds;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiWidget;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
@@ -33,11 +36,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -47,10 +52,18 @@ abstract class ClientTestBase {
   static final String REWARD_SCREEN_PACKAGE = "de.markusbordihn.dailyrewards.client.screen.";
   static final String TRACK_EDITOR_SCREEN_ID =
       REWARD_SCREEN_PACKAGE + "editor.trackeditorscreen";
+  static final String CLASSIC_SCREEN_ID = REWARD_SCREEN_PACKAGE + "classicrewardscreen";
+  static final String CALENDAR_SCREEN_ID = REWARD_SCREEN_PACKAGE + "calendarrewardscreen";
+  static final String STREAK_SCREEN_ID = REWARD_SCREEN_PACKAGE + "streakrewardscreen";
+  static final String ADVENT_SCREEN_ID = REWARD_SCREEN_PACKAGE + "adventrewardscreen";
+  static final String BANNER_SCREEN_ID = REWARD_SCREEN_PACKAGE + "bannerrewardscreen";
   static final List<String> REWARD_SCREEN_IDS =
-      Stream.of("classic", "calendar", "streak", "advent", "banner")
-          .map(style -> REWARD_SCREEN_PACKAGE + style + "rewardscreen")
-          .toList();
+      List.of(
+          CLASSIC_SCREEN_ID,
+          CALENDAR_SCREEN_ID,
+          STREAK_SCREEN_ID,
+          ADVENT_SCREEN_ID,
+          BANNER_SCREEN_ID);
   static final String CLAIM_ALL_KEY = TEXT_PREFIX + "claim_all";
   static final String CLAIM_ALL_COUNT_KEY = TEXT_PREFIX + "claim_all.count";
   static final String SWITCH_STYLE_TOOLTIP_KEY = TEXT_PREFIX + "switch_style";
@@ -72,6 +85,25 @@ abstract class ClientTestBase {
   static final List<String> MODERN_TRACK_IDS =
       List.of("welcome_package", "monthly", "login_streak", "advent", "christmas");
   static final int JOIN_ACTION_SECONDS = 3;
+  static final int TRACK_ONLINE_MINUTES = 30;
+  static final int UNREACHABLE_ONLINE_MINUTES = 600;
+  static final long TOAST_SLIDE_IN_TICKS = 30;
+  private static final List<String> DAY_ITEMS =
+      List.of(
+          "minecraft:bread",
+          "minecraft:apple",
+          "minecraft:carrot",
+          "minecraft:cookie",
+          "minecraft:potato",
+          "minecraft:wheat",
+          "minecraft:egg");
+  private static final int CALENDAR_PANEL_WIDTH = 232;
+  private static final int EDITOR_BUTTON_GAP = 4;
+  private static final int CALENDAR_GRID_X = 5;
+  private static final int CALENDAR_GRID_Y = 44;
+  private static final int CALENDAR_CELL_SPACING = 32;
+  private static final int CALENDAR_CELL_CENTER_X = 15;
+  private static final int CALENDAR_CELL_CENTER_Y = 13;
   static final String CHAT_MESSAGE_EVENT = "chat.message.received";
 
   @RegisterExtension
@@ -130,13 +162,44 @@ abstract class ClientTestBase {
     return client.screenId();
   }
 
+  static void installTrack(String trackId, String json) throws IOException {
+    Path file = trackFile(trackId);
+    Files.createDirectories(file.getParent());
+    Files.writeString(file, json, StandardCharsets.UTF_8);
+    client.runCommand("dailyrewards import " + trackId);
+  }
+
+  static void removeTrack(String trackId) throws IOException {
+    if (Files.deleteIfExists(trackFile(trackId))) {
+      client.runCommand("dailyrewards remove " + trackId);
+    }
+  }
+
+  static void disableTracks(Collection<String> trackIds) {
+    for (String trackId : trackIds) {
+      client.runCommand("dailyrewards disable " + trackId);
+    }
+  }
+
+  static void disableModernTracks() {
+    disableTracks(MODERN_TRACK_IDS);
+  }
+
   static void awaitClaimableReward() {
     client.await(Until.widgetEnabled(By.translationKey(CLAIM_ALL_COUNT_KEY)));
   }
 
+  static void awaitClaimAllCount(int count) {
+    client.awaitWidget(
+        By.translationKey(CLAIM_ALL_COUNT_KEY),
+        widget ->
+            widget.flag("enabled")
+                && widget.optionalString("text").orElse("").contains("(" + count + ")"));
+  }
+
   static void grantOnlineTimeRewards(String awaitedTrackId) {
     GameLog.Mark beforeGrant = client.gameLog().mark();
-    client.runCommand("dailyrewards debug online @s 30");
+    reachOnlineTime();
     client.awaitLogLine(
         beforeGrant, Pattern.compile("Granted " + Pattern.quote(awaitedTrackId) + " day"));
     client.await(Until.settled(5));
@@ -160,8 +223,97 @@ abstract class ClientTestBase {
     }
   }
 
+  static String openTrack(String trackId) {
+    client.runCommand("dailyrewards open " + trackId);
+    return awaitRewardScreen();
+  }
+
+  static void claimAllOnScreen() {
+    client.click(By.translationKey(CLAIM_ALL_COUNT_KEY));
+    awaitAllClaimed();
+  }
+
+  static void awaitAllClaimed() {
+    client.awaitWidget(By.translationKey(CLAIM_ALL_KEY), widget -> !widget.flag("enabled"));
+  }
+
   static String openRewardScreen() {
     client.runCommand("dailyrewards");
     return awaitRewardScreen();
+  }
+
+  static String openTrackInStyle(String trackId, String style) {
+    client.runCommand("dailyrewards test " + style + " " + trackId);
+    return awaitRewardScreen();
+  }
+
+  static String reopenTrack(String trackId) {
+    client.closeAllScreens();
+    return openTrack(trackId);
+  }
+
+  static void startWithoutModernTracks() {
+    client.closeAllScreens();
+    client.runCommand("dailyrewards config clear");
+    disableModernTracks();
+  }
+
+  static void restoreModernTracks(Collection<String> testTrackIds) throws IOException {
+    client.closeAllScreens();
+    client.runCommand("dailyrewards debug time reset");
+    for (String trackId : testTrackIds) {
+      removeTrack(trackId);
+    }
+    client.runCommand("dailyrewards config clear");
+    for (String trackId : MODERN_TRACK_IDS) {
+      client.runCommand("dailyrewards enable " + trackId);
+    }
+  }
+
+  static String trackJson(
+      String title, String type, String screen, int onlineMinutes, String options) {
+    return "{\"title\":\""
+        + title
+        + "\",\"type\":\""
+        + type
+        + "\",\"screen\":\""
+        + screen
+        + "\",\"online_minutes\":"
+        + onlineMinutes
+        + ",\"notify_reward\":false,"
+        + options
+        + "}";
+  }
+
+  static String dayRewards(int days) {
+    return IntStream.range(0, days)
+        .mapToObj(day -> "\"" + DAY_ITEMS.get(day % DAY_ITEMS.size()) + "\"")
+        .collect(Collectors.joining(",", "\"days\":[", "]"));
+  }
+
+  static void reachOnlineTime() {
+    client.runCommand("dailyrewards debug online @s " + TRACK_ONLINE_MINUTES);
+  }
+
+  static void startNextRewardDay() {
+    client.runCommand("dailyrewards debug time add 1 days");
+  }
+
+  static String rewardList(String trackId) {
+    return client.runCommandSilently("dailyrewards reward list @s " + trackId).feedback();
+  }
+
+  static Parameters calendarDayCenter(int dayIndex) {
+    GuiBounds editorButton =
+        GuiWidget.from(client.widget(By.tooltipTranslationKey(EDITOR_TOOLTIP_KEY))).bounds();
+    long panelLeft = editorButton.x() - EDITOR_BUTTON_GAP - CALENDAR_PANEL_WIDTH;
+    return Parameters.of()
+        .with(
+            "x",
+            panelLeft
+                + CALENDAR_GRID_X
+                + dayIndex * CALENDAR_CELL_SPACING
+                + CALENDAR_CELL_CENTER_X)
+        .with("y", editorButton.y() + CALENDAR_GRID_Y + CALENDAR_CELL_CENTER_Y);
   }
 }

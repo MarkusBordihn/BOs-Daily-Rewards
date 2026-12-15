@@ -51,6 +51,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -143,6 +144,7 @@ public class RewardManager {
 
   public static void setTimeOffset(Duration offset) {
     timeOffset = offset;
+    moveFutureRewardDatesToToday();
     if (offset.isZero()) {
       log.info("{} Reward time uses the real time again.", Constants.LOG_ICON_NAME);
     } else {
@@ -155,13 +157,46 @@ public class RewardManager {
     syncAllOpenScreens();
   }
 
+  private static void moveFutureRewardDatesToToday() {
+    if (!isRunning()) {
+      return;
+    }
+
+    LocalDate today = today();
+    data.profiles()
+        .forEach(
+            (playerId, profile) -> {
+              for (String trackId : profile.tracks().keySet()) {
+                data.updateTrack(
+                    playerId,
+                    trackId,
+                    state -> TrackLogic.withLastRewardDateCappedAt(state, today));
+              }
+            });
+  }
+
   public static void handlePlayerLoginEvent(ServerPlayer serverPlayer) {
     if (!isRunning()) {
       return;
     }
 
     PlayerSessions.remove(serverPlayer.getUUID());
+    if (isFirstVisitToWorld(serverPlayer)) {
+      data.update(
+          serverPlayer.getUUID(),
+          profile -> {
+            if (!profile.firstJoinDate().isEmpty()) {
+              return profile;
+            }
+
+            return profile.withFirstJoinDate(today().toString());
+          });
+    }
     scheduleJoinActions(serverPlayer);
+  }
+
+  private static boolean isFirstVisitToWorld(ServerPlayer serverPlayer) {
+    return serverPlayer.getStats().getValue(Stats.CUSTOM.get(Stats.LEAVE_GAME)) == 0;
   }
 
   public static void scheduleJoinActions(ServerPlayer serverPlayer) {
@@ -366,14 +401,22 @@ public class RewardManager {
     if (!TrackLogic.isActive(track, date)) {
       return false;
     }
+
     if (track.permissionLevel() > 0
         && !serverPlayer.hasPermissions(track.permissionLevel())) {
       return false;
     }
+
+    if (track.newPlayersOnly()
+        && data.profile(serverPlayer.getUUID()).firstJoinDate().isEmpty()) {
+      return false;
+    }
+
     List<String> players = TrackLogic.playersFor(track, date.getMonthValue());
     if (players.isEmpty()) {
       return true;
     }
+
     String name = serverPlayer.getGameProfile().getName();
     String uuid = serverPlayer.getUUID().toString();
     for (String entry : players) {
@@ -392,19 +435,35 @@ public class RewardManager {
     return granted;
   }
 
-  private static boolean grant(
-      ServerPlayer serverPlayer,
-      TrackDefinition track,
-      LocalDate today,
-      boolean force,
-      List<GrantedReward> grantedRewards) {
+  public static boolean announceNextRewardWithoutGranting(
+      ServerPlayer serverPlayer, TrackDefinition track, LocalDate today) {
+    TrackLogic.GrantResult result = nextGrant(serverPlayer, track, today, true);
+    if (result == null) {
+      return false;
+    }
+
+    announceRewards(serverPlayer, List.of(new GrantedReward(track, result)));
+    return true;
+  }
+
+  private static TrackLogic.GrantResult nextGrant(
+      ServerPlayer serverPlayer, TrackDefinition track, LocalDate today, boolean force) {
     TrackState state = data.profile(serverPlayer.getUUID()).trackState(track.id());
     if (force && TrackLogic.wasRewardedOn(state, today)) {
       state = state.withLastRewardDate(today.minusDays(1).toString());
     }
     List<RewardDay> plan =
         TrackLogic.plan(track, today, getSeed(), TrackLogic.unlockedDays(track, state, today));
-    TrackLogic.GrantResult result = TrackLogic.grant(track, state, today, plan);
+    return TrackLogic.grant(track, state, today, plan);
+  }
+
+  private static boolean grant(
+      ServerPlayer serverPlayer,
+      TrackDefinition track,
+      LocalDate today,
+      boolean force,
+      List<GrantedReward> grantedRewards) {
+    TrackLogic.GrantResult result = nextGrant(serverPlayer, track, today, force);
     if (result == null) {
       return false;
     }
@@ -489,7 +548,14 @@ public class RewardManager {
       return false;
     }
 
+    LocalDate today = today();
+    PendingReward milestoneReward =
+        TrackLogic.findMilestonePending(
+            track, TrackLogic.rollover(track, state, today), day, today);
     int given = claimPending(serverPlayer, trackId, pendingReward);
+    if (milestoneReward != null) {
+      given += claimPending(serverPlayer, trackId, milestoneReward);
+    }
     finishClaim(serverPlayer, given);
     return given > 0;
   }
@@ -523,10 +589,15 @@ public class RewardManager {
     List<RewardEntry> remaining = new ArrayList<>();
     int given = 0;
     boolean inventoryFull = false;
-    boolean isMilestone = pendingReward.period().startsWith(TrackLogic.MILESTONE_PERIOD_PREFIX);
-    int dayNumber = isMilestone ? pendingReward.day() : pendingReward.day() + 1;
+    TrackState claimState = data.profile(serverPlayer.getUUID()).trackState(trackId);
+    RewardDelivery.ClaimContext claimContext =
+        new RewardDelivery.ClaimContext(
+            trackId,
+            TrackLogic.dayNumber(pendingReward),
+            claimState.streak(),
+            claimState.totalDays());
     for (RewardEntry entry : pendingReward.entries()) {
-      RewardEntry rest = RewardDelivery.give(serverPlayer, entry, dayNumber);
+      RewardEntry rest = RewardDelivery.give(serverPlayer, entry, claimContext);
       if (rest != null) {
         remaining.add(rest);
       }
@@ -576,14 +647,7 @@ public class RewardManager {
       return;
     }
 
-    LocalDate today = today();
-    boolean hasTracks = false;
-    for (TrackDefinition track : TrackRegistry.getTracks()) {
-      if (track.enabled() && isEligible(serverPlayer, track, today)) {
-        hasTracks = true;
-        break;
-      }
-    }
+    boolean hasTracks = firstEligibleTrack(serverPlayer, today()) != null;
     if (PlayerSessions.hasClientMod(serverPlayer.getUUID())) {
       PlayerSessions.setScreenOpen(serverPlayer.getUUID(), hasTracks);
       ServerNetworkHandler.sendRewardData(
@@ -613,6 +677,13 @@ public class RewardManager {
     if (PlayerSessions.hasClientMod(uuid) && PlayerSessions.isScreenOpen(uuid)) {
       ServerNetworkHandler.sendRewardData(serverPlayer, data.profile(uuid), false, null);
     }
+  }
+
+  public static TrackDefinition firstEligibleTrack(ServerPlayer serverPlayer, LocalDate today) {
+    return TrackRegistry.getTracks().stream()
+        .filter(track -> track.enabled() && isEligible(serverPlayer, track, today))
+        .findFirst()
+        .orElse(null);
   }
 
   private static void sendChatOverview(ServerPlayer serverPlayer, PlayerProfile profile) {
@@ -667,11 +738,7 @@ public class RewardManager {
   }
 
   private static TrackState resetPeriod(TrackState state, String periodKey) {
-    TrackState updated =
-        state.withPending(
-            state.pending().stream()
-                .filter(pending -> !pending.period().equals(periodKey))
-                .toList());
+    TrackState updated = TrackLogic.withoutPendingOfPeriod(state, periodKey);
     if (!periodKey.equals(state.periodKey())) {
       return updated;
     }

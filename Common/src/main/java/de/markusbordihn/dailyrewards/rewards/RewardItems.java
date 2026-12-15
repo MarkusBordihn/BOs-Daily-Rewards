@@ -137,7 +137,6 @@ public class RewardItems {
       case LOOT_TABLE -> Messages.translate("reward.loot_table", "Surprise loot");
       case COMMAND -> Messages.translate("reward.command", "Special reward");
       case SKIP_DAY -> Messages.translate("reward.skip_day", "Skip day");
-      case LOCK_DAY -> Messages.translate("reward.lock_day", "Locked day");
       case EMPTY -> Messages.translate("reward.empty", "No reward");
     };
   }

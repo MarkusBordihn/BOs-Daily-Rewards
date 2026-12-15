@@ -40,6 +40,8 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackRewards;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
+import de.markusbordihn.dailyrewards.network.NetworkMessages;
+import de.markusbordihn.dailyrewards.network.ServerNetworkHandler;
 import de.markusbordihn.dailyrewards.rewards.PlayerSessions;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
@@ -239,7 +241,7 @@ public class RewardGameTests {
     } catch (IllegalStateException | UncheckedIOException exception) {
       helper.fail("Unable to read the wiki examples: " + exception.getMessage());
     }
-    helper.assertTrue(examples.size() >= 30, "Only " + examples.size() + " wiki examples found");
+    helper.assertTrue(examples.size() >= 29, "Only " + examples.size() + " wiki examples found");
 
     List<ItemStack> itemStacks = new ArrayList<>();
     int skippedItemsOfMissingMods = 0;
@@ -831,18 +833,43 @@ public class RewardGameTests {
 
   static void runCommand(
       GameTestHelper helper, CommandSourceStack source, String command) {
+    helper.assertTrue(
+        runCommandForResult(helper, source, command) > 0, "Command failed: " + command);
+  }
+
+  static int runCommandForResult(
+      GameTestHelper helper, CommandSourceStack source, String command) {
     try {
-      int result =
-          helper
-              .getLevel()
-              .getServer()
-              .getCommands()
-              .getDispatcher()
-              .execute(Constants.MOD_COMMAND + " " + command, source);
-      helper.assertTrue(result > 0, "Command failed: " + command);
+      return helper
+          .getLevel()
+          .getServer()
+          .getCommands()
+          .getDispatcher()
+          .execute(Constants.MOD_COMMAND + " " + command, source);
     } catch (CommandSyntaxException exception) {
-      helper.fail("Command " + command + " was rejected: " + exception.getMessage());
+      throw new GameTestAssertException("Command " + command + " was rejected: " + exception);
     }
+  }
+
+  static CompoundTag createRewardData(ServerPlayer serverPlayer) {
+    return ServerNetworkHandler.createRewardData(
+        serverPlayer,
+        RewardManager.getData().profile(serverPlayer.getUUID()),
+        false,
+        "",
+        null,
+        null);
+  }
+
+  static CompoundTag syncedTrack(CompoundTag payload, TrackDefinition track) {
+    ListTag tracks = payload.getList(NetworkMessages.KEY_TRACKS, Tag.TAG_COMPOUND);
+    for (int index = 0; index < tracks.size(); index++) {
+      CompoundTag trackTag = tracks.getCompound(index);
+      if (trackTag.getString("Id").equals(track.id())) {
+        return trackTag;
+      }
+    }
+    throw new GameTestAssertException(track.id() + " is missing in the reward data");
   }
 
   private static boolean canRunCommand(

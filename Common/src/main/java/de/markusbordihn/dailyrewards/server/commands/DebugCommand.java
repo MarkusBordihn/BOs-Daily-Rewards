@@ -27,6 +27,8 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
+import de.markusbordihn.dailyrewards.core.TrackLogic;
+import de.markusbordihn.dailyrewards.data.track.MissedDayPolicy;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.rewards.Messages;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
@@ -49,6 +51,7 @@ public class DebugCommand extends Command {
   private static final String DATE_ARGUMENT = "date";
   private static final String MINUTES_ARGUMENT = "minutes";
   private static final String DAYS_ARGUMENT = "days";
+  private static final String DAY_ARGUMENT = "day";
   private static final int MAX_TIME_SHIFT = 100_000;
   private static final int MINUTES_PER_DAY = 24 * 60;
   private static final int MAX_PLAYED_DAYS = 100_000;
@@ -84,7 +87,29 @@ public class DebugCommand extends Command {
                                     Commands.argument(
                                             DAYS_ARGUMENT,
                                             IntegerArgumentType.integer(0, MAX_PLAYED_DAYS))
-                                        .executes(DebugCommand::setPlayedDays)))));
+                                        .executes(DebugCommand::setPlayedDays)))))
+        .then(
+            Commands.literal("ready")
+                .then(
+                    Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
+                        .then(
+                            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                                .suggests(TRACK_SUGGESTIONS)
+                                .then(
+                                    Commands.argument(
+                                            DAY_ARGUMENT,
+                                            IntegerArgumentType.integer(
+                                                1, TrackDefinition.MAX_DAYS))
+                                        .executes(DebugCommand::makeDayReady)))))
+        .then(
+            Commands.literal("toast")
+                .then(
+                    Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
+                        .executes(DebugCommand::showRewardToast)
+                        .then(
+                            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                                .suggests(TRACK_SUGGESTIONS)
+                                .executes(DebugCommand::showRewardToastForTrack))));
   }
 
   private static ArgumentBuilder<CommandSourceStack, ?> registerTime() {
@@ -228,6 +253,99 @@ public class DebugCommand extends Command {
         Component.literal("Set played days of ")
             .append(serverPlayer.getName())
             .append(" in " + track.id() + " to " + days));
+  }
+
+  public static int makeDayReady(CommandContext<CommandSourceStack> context)
+      throws CommandSyntaxException {
+    CommandSourceStack source = context.getSource();
+    ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
+    int day = IntegerArgumentType.getInteger(context, DAY_ARGUMENT);
+    if (!RewardManager.isRunning()) {
+      return sendFailureMessage(source, "Daily Rewards is not running.");
+    }
+
+    TrackDefinition track =
+        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+    if (track == null) {
+      return FAILURE;
+    }
+
+    if (track.missedDays() == MissedDayPolicy.CALENDAR) {
+      return sendFailureMessage(
+          source,
+          "In "
+              + track.id()
+              + " the day follows the date, use /dailyrewards debug time set <date> instead.");
+    }
+
+    LocalDate today = RewardManager.today();
+    int periodLength = TrackLogic.periodLength(track, today);
+    if (day > periodLength) {
+      return sendFailureMessage(source, track.id() + " has only " + periodLength + " days.");
+    }
+
+    RewardCommand.setProgress(serverPlayer, track, day - 1);
+    RewardManager.getData()
+        .updateTrack(
+            serverPlayer.getUUID(),
+            track.id(),
+            state -> TrackLogic.withoutPendingOfPeriod(state, state.periodKey()));
+    if (!RewardManager.grant(serverPlayer, track, today, true)) {
+      return sendFailureMessage(source, "Day " + day + " of " + track.id() + " is not available.");
+    }
+
+    RewardManager.syncIfScreenOpen(serverPlayer);
+    return sendSuccessMessage(
+        source,
+        Component.literal("Day " + day + " of " + track.id() + " is ready to claim for ")
+            .append(serverPlayer.getName()));
+  }
+
+  public static int showRewardToast(CommandContext<CommandSourceStack> context)
+      throws CommandSyntaxException {
+    CommandSourceStack source = context.getSource();
+    ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
+    if (!RewardManager.isRunning()) {
+      return sendFailureMessage(source, "Daily Rewards is not running.");
+    }
+
+    TrackDefinition track = RewardManager.firstEligibleTrack(serverPlayer, RewardManager.today());
+    if (track == null) {
+      return sendFailureMessage(source, "No reward track is active for this player.");
+    }
+
+    return announceNextReward(source, serverPlayer, track);
+  }
+
+  public static int showRewardToastForTrack(CommandContext<CommandSourceStack> context)
+      throws CommandSyntaxException {
+    CommandSourceStack source = context.getSource();
+    ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
+    if (!RewardManager.isRunning()) {
+      return sendFailureMessage(source, "Daily Rewards is not running.");
+    }
+
+    TrackDefinition track =
+        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+    if (track == null) {
+      return FAILURE;
+    }
+
+    return announceNextReward(source, serverPlayer, track);
+  }
+
+  private static int announceNextReward(
+      CommandSourceStack source, ServerPlayer serverPlayer, TrackDefinition track) {
+    if (!RewardManager.announceNextRewardWithoutGranting(
+        serverPlayer, track, RewardManager.today())) {
+      return sendFailureMessage(source, "No further reward available in " + track.id() + ".");
+    }
+
+    return sendSuccessMessage(
+        source,
+        Component.literal("Showed the next reward of " + track.id() + " to ")
+            .append(serverPlayer.getName())
+            .append(", nothing was granted"));
   }
 
   private static String formatOffset(Duration offset) {
