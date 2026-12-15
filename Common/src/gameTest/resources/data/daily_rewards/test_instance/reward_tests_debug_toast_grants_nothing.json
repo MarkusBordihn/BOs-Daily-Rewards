@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_debug_toast_grants_nothing",
+  "environment": "minecraft:default",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

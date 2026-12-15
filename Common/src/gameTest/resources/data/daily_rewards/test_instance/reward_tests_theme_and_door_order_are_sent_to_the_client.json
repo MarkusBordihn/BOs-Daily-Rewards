@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_theme_and_door_order_are_sent_to_the_client",
+  "environment": "minecraft:default",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

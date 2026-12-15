@@ -67,11 +67,6 @@ public record RewardDay(List<RewardEntry> entries) {
         && this.entries.stream().allMatch(entry -> entry.type() == RewardType.SKIP_DAY);
   }
 
-  public boolean isLockDay() {
-    return !this.entries.isEmpty()
-        && this.entries.stream().allMatch(entry -> entry.type() == RewardType.LOCK_DAY);
-  }
-
   public RewardEntry displayEntry() {
     if (this.entries.isEmpty()) {
       return RewardEntry.EMPTY;

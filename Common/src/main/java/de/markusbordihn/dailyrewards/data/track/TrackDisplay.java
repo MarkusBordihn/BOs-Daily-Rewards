@@ -26,9 +26,15 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 public record TrackDisplay(
-    String title, String icon, String banner, ScreenStyle screen, int order) {
+    String title,
+    String icon,
+    String banner,
+    String theme,
+    ScreenStyle screen,
+    int order,
+    boolean shuffleDoors) {
 
-  private static final String BANNER_PATTERN = "([a-z0-9_.-]+:)?[a-z0-9_./-]+";
+  private static final String TEXTURE_NAME_PATTERN = "([a-z0-9_.-]+:)?[a-z0-9_./-]+";
 
   public static MapCodec<TrackDisplay> mapCodec(TrackType type, Consumer<String> problems) {
     ScreenStyle defaultScreen = ScreenStyle.defaultFor(type);
@@ -42,6 +48,8 @@ public record TrackDisplay(
                         .forGetter(display -> Optional.ofNullable(display.icon())),
                     LenientCodecs.strictOptionalField("banner", LenientCodecs.TEXT)
                         .forGetter(display -> Optional.ofNullable(display.banner())),
+                    LenientCodecs.strictOptionalField("theme", LenientCodecs.TEXT)
+                        .forGetter(display -> Optional.ofNullable(display.theme())),
                     LenientCodecs.strictOptionalField("screen", LenientCodecs.TEXT)
                         .xmap(
                             screen -> ScreenStyle.parse(screen.orElse(null), defaultScreen),
@@ -51,26 +59,32 @@ public record TrackDisplay(
                                     : Optional.of(screen.id()))
                         .forGetter(TrackDisplay::screen),
                     LenientCodecs.strictOptionalField("order", LenientCodecs.NUMBER, 0)
-                        .forGetter(TrackDisplay::order))
+                        .forGetter(TrackDisplay::order),
+                    LenientCodecs.strictOptionalField("shuffle_doors", LenientCodecs.FLAG, true)
+                        .forGetter(TrackDisplay::shuffleDoors))
                 .apply(
                     instance,
-                    (title, icon, banner, screen, order) ->
+                    (title, icon, banner, theme, screen, order, shuffleDoors) ->
                         new TrackDisplay(
                             title.orElse(null),
                             icon.orElse(null),
-                            validBanner(banner.orElse(null), problems),
+                            validTextureName("banner", banner.orElse(null), problems),
+                            validTextureName("theme", theme.orElse(null), problems),
                             screen,
-                            order)));
+                            order,
+                            shuffleDoors)));
   }
 
-  private static String validBanner(String banner, Consumer<String> problems) {
-    if (banner == null || banner.matches(BANNER_PATTERN)) {
-      return banner;
+  private static String validTextureName(
+      String fieldName, String textureName, Consumer<String> problems) {
+    if (textureName == null || textureName.matches(TEXTURE_NAME_PATTERN)) {
+      return textureName;
     }
 
     problems.accept(
-        "banner \""
-            + banner
+        fieldName
+            + " \""
+            + textureName
             + "\" is no valid texture name, use lower case letters, digits and _ - . /");
     return null;
   }

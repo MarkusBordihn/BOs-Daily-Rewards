@@ -3,6 +3,7 @@
   "icon": "minecraft:cake",
   "type": "event",
   "screen": "advent",
+  "theme": "christmas",
   "missed_days": "calendar",
   "order": 2,
   "start": "12-01",

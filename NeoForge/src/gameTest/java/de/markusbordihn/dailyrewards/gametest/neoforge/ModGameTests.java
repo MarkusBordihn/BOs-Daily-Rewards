@@ -22,6 +22,7 @@ package de.markusbordihn.dailyrewards.gametest.neoforge;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests;
 import de.markusbordihn.dailyrewards.gametest.RewardGameTests;
+import de.markusbordihn.dailyrewards.gametest.RewardOptionGameTests;
 import de.markusbordihn.dailyrewards.gametest.RewardScenarioGameTests;
 import java.util.function.Consumer;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -146,11 +147,32 @@ public final class ModGameTests {
         "reward_tests_command_rewards_use_player_name_and_milestone_day",
         RewardScenarioGameTests::commandRewardsUsePlayerNameAndMilestoneDay);
     register(
+        "reward_tests_click_on_milestone_day_claims_the_milestone",
+        RewardScenarioGameTests::clickOnMilestoneDayClaimsTheMilestone);
+    register(
+        "reward_tests_older_rewards_show_only_on_their_own_track",
+        RewardScenarioGameTests::olderRewardsShowOnlyOnTheirOwnTrack);
+    register(
         "reward_tests_edited_reward_keeps_granted_pending_reward",
         RewardScenarioGameTests::editedRewardKeepsGrantedPendingReward);
     register(
         "reward_tests_shuffled_plan_stays_stable_after_save_and_load",
         RewardScenarioGameTests::shuffledPlanStaysStableAfterSaveAndLoad);
+    register(
+        "reward_tests_new_players_only_track_skips_returning_players",
+        RewardOptionGameTests::newPlayersOnlyTrackSkipsReturningPlayers);
+    register(
+        "reward_tests_debug_ready_makes_the_day_claimable",
+        RewardOptionGameTests::debugReadyMakesTheDayClaimable);
+    register(
+        "reward_tests_debug_toast_grants_nothing",
+        RewardOptionGameTests::debugToastGrantsNothing);
+    register(
+        "reward_tests_turning_the_time_back_unlocks_the_track",
+        RewardOptionGameTests::turningTheTimeBackUnlocksTheTrack);
+    register(
+        "reward_tests_theme_and_door_order_are_sent_to_the_client",
+        RewardOptionGameTests::themeAndDoorOrderAreSentToTheClient);
   }
 
   private ModGameTests() {}

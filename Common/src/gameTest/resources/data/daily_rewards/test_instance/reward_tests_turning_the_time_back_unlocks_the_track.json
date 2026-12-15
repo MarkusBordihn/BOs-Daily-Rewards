@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:function",
+  "function": "daily_rewards:reward_tests_turning_the_time_back_unlocks_the_track",
+  "environment": "daily_rewards:debug_time",
+  "structure": "daily_rewards:gametest.3x3x3",
+  "max_ticks": 100
+}

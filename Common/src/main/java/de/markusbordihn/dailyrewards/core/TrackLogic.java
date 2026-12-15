@@ -145,7 +145,7 @@ public class TrackLogic {
       int rareChance = fill.rare().isEmpty() ? 0 : fill.rareChance();
       int lootBagChance = fill.lootBag().isEmpty() ? 0 : fill.lootBagChance();
       // Empty days are filled, so a single day set in game does not remove the fill items of the
-      // days before it. Use skip_day or lock_day for days without reward.
+      // days before it. Use skip_day for days without reward.
       for (int dayIndex = 0; dayIndex < length; dayIndex++) {
         if (!result.get(dayIndex).isEmpty()) {
           continue;
@@ -267,6 +267,21 @@ public class TrackLogic {
     }
   }
 
+  public static TrackState withLastRewardDateCappedAt(TrackState state, LocalDate latestDate) {
+    if (!wasRewardedOn(state, latestDate.plusDays(1))) {
+      return state;
+    }
+
+    return state.withLastRewardDate(latestDate.toString());
+  }
+
+  public static TrackState withoutPendingOfPeriod(TrackState state, String periodKey) {
+    return state.withPending(
+        state.pending().stream()
+            .filter(pendingReward -> !pendingReward.period().equals(periodKey))
+            .toList());
+  }
+
   public static int nextIndex(TrackDefinition track, TrackState state, LocalDate date) {
     if (!isActive(track, date) || wasRewardedOn(state, date) || isComplete(track, state, date)) {
       return -1;
@@ -375,6 +390,41 @@ public class TrackLogic {
     return null;
   }
 
+  public static int dayNumber(PendingReward pendingReward) {
+    if (pendingReward.period().startsWith(MILESTONE_PERIOD_PREFIX)) {
+      return pendingReward.day();
+    }
+
+    return pendingReward.day() + 1;
+  }
+
+  public static Integer milestoneAtDay(
+      TrackDefinition track, TrackState state, int dayIndex, LocalDate date) {
+    if (track.rewards().milestones().isEmpty() || track.type() != TrackType.STREAK) {
+      return null;
+    }
+
+    int streak = isStreakBroken(track, state, date) ? 0 : state.streak();
+    boolean startsNewCycleOrReset = nextIndex(track, state, date) == 0;
+    int rewarded = startsNewCycleOrReset ? 0 : progress(track, state, date);
+    int streakAtDay = streak - rewarded + dayIndex + 1;
+    if (!track.rewards().milestones().containsKey(streakAtDay)) {
+      return null;
+    }
+
+    return streakAtDay;
+  }
+
+  public static PendingReward findMilestonePending(
+      TrackDefinition track, TrackState state, int dayIndex, LocalDate date) {
+    Integer milestone = milestoneAtDay(track, state, dayIndex, date);
+    if (milestone == null) {
+      return null;
+    }
+
+    return findPending(state, MILESTONE_PERIOD_PREFIX + milestone, milestone);
+  }
+
   public static boolean isComplete(TrackDefinition track, TrackState state, LocalDate date) {
     return track.type() == TrackType.ONCE
         && rewardedDaysInPeriod(track, state, date).size() >= periodLength(track, date);
@@ -382,7 +432,10 @@ public class TrackLogic {
 
   public static boolean isHiddenAsCompleted(
       TrackDefinition track, TrackState state, LocalDate date) {
-    return track.hideCompleted() && isComplete(track, state, date) && state.pending().isEmpty();
+    return track.hideCompleted()
+        && isComplete(track, state, date)
+        && state.pending().isEmpty()
+        && !wasRewardedOn(state, date);
   }
 
   // Counts only the days before the current period, so the weighted plan stays stable within it.
@@ -421,8 +474,6 @@ public class TrackLogic {
           result.add(DayState.CLAIMABLE);
         } else if (day.isSkipDay()) {
           result.add(DayState.SKIPPED);
-        } else if (day.isLockDay()) {
-          result.add(DayState.UNLOCKED);
         } else if (day.isEmpty()) {
           result.add(DayState.EMPTY);
         } else {
@@ -436,8 +487,6 @@ public class TrackLogic {
         result.add(DayState.EMPTY);
       } else if (day.isSkipDay()) {
         result.add(DayState.SKIP);
-      } else if (day.isLockDay()) {
-        result.add(DayState.LOCKED);
       } else {
         result.add(track.preview() ? DayState.UPCOMING : DayState.HIDDEN);
       }
