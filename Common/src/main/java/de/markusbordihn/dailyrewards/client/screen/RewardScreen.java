@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dailyrewards.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientNetworkHandler;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Day;
@@ -39,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.stream.IntStream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -62,6 +64,11 @@ public abstract class RewardScreen extends Screen {
   protected static final int TEXT_LIGHT = Constants.FONT_COLOR_WHITE;
   protected static final int TEXT_GOLD = 0xFFFFD24A;
   private static final int TAB_SPACING = 30;
+  private static final int INACTIVE_TAB_SHADE = 0x66000000;
+  private static final int INFO_ICON_INSET = 7;
+  private static final int INFO_ICON_RAISE = 4;
+  private static final int INFO_TEXT_OFFSET = 18;
+  private static final int INFO_MIN_GAP = 6;
   private static final int SIDE_BUTTON_SIZE = 20;
   protected static final int SIDE_BUTTON_GAP = 4;
   private static final int CLAIM_BUTTON_MIN_WIDTH = 84;
@@ -77,6 +84,7 @@ public abstract class RewardScreen extends Screen {
   protected Button claimAllButton;
   protected Button styleButton;
   protected Button editorButton;
+  protected Identifier panelTexture;
   private Identifier headerBanner;
 
   protected RewardScreen(ScreenStyle style, ClientRewardData data, Track track) {
@@ -84,6 +92,7 @@ public abstract class RewardScreen extends Screen {
     this.style = style;
     this.data = data;
     this.track = track;
+    this.panelTexture = ThemeTextures.findPanel(track, style);
   }
 
   protected abstract int panelWidth();
@@ -140,6 +149,7 @@ public abstract class RewardScreen extends Screen {
     boolean trackChanged = !newTrack.id().equals(this.track.id());
     this.data = newData;
     this.track = newTrack;
+    this.panelTexture = ThemeTextures.findPanel(newTrack, this.style);
     if (trackChanged) {
       this.onTrackChanged();
     }
@@ -155,7 +165,11 @@ public abstract class RewardScreen extends Screen {
   }
 
   private boolean hasOlderRewardsOnly() {
-    return this.track.countClaimable() == 0 && !this.data.getOlderRewards().isEmpty();
+    return this.track.countClaimable() == 0 && !this.getOlderRewardsOfTrack().isEmpty();
+  }
+
+  private List<OlderReward> getOlderRewardsOfTrack() {
+    return this.data.getOlderRewardsShownOn(this.track.id());
   }
 
   private int maxTabs() {
@@ -352,24 +366,84 @@ public abstract class RewardScreen extends Screen {
     }
     guiGraphics.centeredText(
         this.font,
-        title,
+        this.fitWidth(title, this.panelWidth() - 16),
         this.leftPos + this.panelWidth() / 2,
         this.topPos + this.titleY(),
         this.titleColor());
+  }
+
+  protected static MutableComponent progressText(Track progressTrack) {
+    return Messages.translatableCount(
+        "progress", progressTrack.length(), progressTrack.progress(), progressTrack.length());
+  }
+
+  protected Component fitWidth(Component text, int maxWidth) {
+    if (this.font.width(text) <= maxWidth) {
+      return text;
+    }
+
+    return Component.literal(TextClipping.clip(this.font, text.getString(), maxWidth))
+        .withStyle(text.getStyle());
+  }
+
+  protected void renderInfoLine(
+      GuiGraphicsExtractor guiGraphics,
+      int textY,
+      int leftIcon,
+      Component left,
+      int rightIcon,
+      Component right,
+      int color) {
+    int leftIconX = this.leftPos + INFO_ICON_INSET;
+    int rightEdge = this.leftPos + this.panelWidth() - INFO_ICON_INSET - 1;
+    int available = rightEdge - leftIconX - 2 * INFO_TEXT_OFFSET - INFO_MIN_GAP;
+    int rightWidth =
+        TextClipping.secondTextWidth(available, this.font.width(left), this.font.width(right));
+    Component fittedLeft = this.fitWidth(left, available - rightWidth);
+    Component fittedRight = this.fitWidth(right, rightWidth);
+    int rightTextX = rightEdge - this.font.width(fittedRight);
+    GuiSprites.icon(guiGraphics, leftIconX, textY - INFO_ICON_RAISE, leftIcon);
+    guiGraphics.text(
+        this.font, fittedLeft, leftIconX + INFO_TEXT_OFFSET, textY, color, false);
+    GuiSprites.icon(
+        guiGraphics, rightTextX - INFO_TEXT_OFFSET, textY - INFO_ICON_RAISE, rightIcon);
+    guiGraphics.text(this.font, fittedRight, rightTextX, textY, color, false);
   }
 
   private void renderTabs(GuiGraphicsExtractor guiGraphics, boolean activeOnly) {
     if (!this.hasTabs()) {
       return;
     }
+
     List<Track> tracks = this.data.getTracks();
-    for (int index = 0; index < tracks.size() && index < this.maxTabs(); index++) {
-      Track tabTrack = tracks.get(index);
+    int firstTab = this.firstVisibleTab();
+    for (int slot = 0; firstTab + slot < tracks.size() && slot < this.maxTabs(); slot++) {
+      Track tabTrack = tracks.get(firstTab + slot);
       boolean active = tabTrack.id().equals(this.track.id());
       if (active == activeOnly) {
-        this.renderTab(guiGraphics, tabTrack, this.leftPos + 6 + index * TAB_SPACING, active);
+        this.renderTab(guiGraphics, tabTrack, this.leftPos + 6 + slot * TAB_SPACING, active);
       }
     }
+    int hiddenTabs = tracks.size() - this.maxTabs();
+    if (!activeOnly && hiddenTabs > 0) {
+      guiGraphics.text(
+          this.font,
+          "+" + hiddenTabs,
+          this.leftPos + 6 + this.maxTabs() * TAB_SPACING,
+          this.tabBaseY() - 16,
+          TEXT_LIGHT,
+          true);
+    }
+  }
+
+  private int firstVisibleTab() {
+    List<Track> tracks = this.data.getTracks();
+    int activeIndex =
+        IntStream.range(0, tracks.size())
+            .filter(index -> tracks.get(index).id().equals(this.track.id()))
+            .findFirst()
+            .orElse(0);
+    return TabStrip.firstVisibleTab(activeIndex, tracks.size(), this.maxTabs());
   }
 
   private void renderTab(GuiGraphicsExtractor guiGraphics, Track tabTrack, int x, boolean active) {
@@ -399,6 +473,9 @@ public abstract class RewardScreen extends Screen {
           256);
     }
     guiGraphics.item(tabTrack.icon(), x + 6, this.tabBaseY() - (active ? 19 : 17));
+    if (!active) {
+      this.shadeInactiveTab(guiGraphics, x);
+    }
     if (tabTrack.countClaimable() > 0) {
       guiGraphics.blit(
           RenderPipelines.GUI_TEXTURED,
@@ -412,6 +489,16 @@ public abstract class RewardScreen extends Screen {
           256,
           256);
     }
+  }
+
+  private void shadeInactiveTab(GuiGraphicsExtractor guiGraphics, int x) {
+    int tabTop = this.tabBaseY() - 24;
+    guiGraphics.fill(
+        x + 1,
+        tabTop + 1,
+        x + GuiSprites.TAB_WIDTH - 1,
+        tabTop + GuiSprites.TAB_INACTIVE_HEIGHT - 1,
+        INACTIVE_TAB_SHADE);
   }
 
   protected void renderTimer(GuiGraphicsExtractor guiGraphics) {
@@ -457,7 +544,7 @@ public abstract class RewardScreen extends Screen {
       return Component.translatable(prefix + "ready");
     }
     if (this.hasOlderRewardsOnly()) {
-      return Component.translatable(prefix + "older", this.data.getOlderRewards().size());
+      return Component.translatable(prefix + "older", this.getOlderRewardsOfTrack().size());
     }
     if (seconds < 0) {
       return Component.translatable(
@@ -471,8 +558,14 @@ public abstract class RewardScreen extends Screen {
 
   protected Component getStreakText() {
     int streak = this.track.streak();
+    boolean missedDayInPeriod = streak < this.track.progress();
     if (streak <= 0) {
-      return Component.translatable(Constants.TEXT_PREFIX + "streak.none");
+      return Component.translatable(
+          Constants.TEXT_PREFIX + (missedDayInPeriod ? "streak.lost" : "streak.none"));
+    }
+
+    if (missedDayInPeriod) {
+      return Messages.translatableCount("streak.restarted", streak, streak);
     }
 
     return Messages.translatableCount("streak", streak, streak);
@@ -523,11 +616,12 @@ public abstract class RewardScreen extends Screen {
     }
 
     int offset = (int) mouseX - this.leftPos - 6;
-    int index = offset / TAB_SPACING;
+    int slot = offset / TAB_SPACING;
+    int index = this.firstVisibleTab() + slot;
     List<Track> tracks = this.data.getTracks();
     if (offset < 0
         || index >= tracks.size()
-        || index >= this.maxTabs()
+        || slot >= this.maxTabs()
         || offset % TAB_SPACING >= GuiSprites.TAB_WIDTH) {
       return null;
     }
@@ -538,10 +632,7 @@ public abstract class RewardScreen extends Screen {
   private List<Component> getTabTooltip(Track tabTrack) {
     List<Component> lines = new ArrayList<>();
     lines.add(tabTrack.title());
-    lines.add(
-        Component.translatable(
-                Constants.TEXT_PREFIX + "progress", tabTrack.progress(), tabTrack.length())
-            .withStyle(ChatFormatting.GRAY));
+    lines.add(progressText(tabTrack).withStyle(ChatFormatting.GRAY));
     if (tabTrack.countClaimable() > 0) {
       lines.add(
           Messages.translatableCount(
@@ -557,7 +648,7 @@ public abstract class RewardScreen extends Screen {
     if (timerText != null) {
       lines.add(timerText);
     }
-    List<OlderReward> olderRewards = this.data.getOlderRewards();
+    List<OlderReward> olderRewards = this.getOlderRewardsOfTrack();
     if (!olderRewards.isEmpty()) {
       lines.add(
           Messages.translatableCount("older_rewards", olderRewards.size(), olderRewards.size())
@@ -645,9 +736,6 @@ public abstract class RewardScreen extends Screen {
       case SKIPPED ->
           Component.translatable(prefix + "skipped").withStyle(ChatFormatting.DARK_GREEN);
       case SKIP -> Component.translatable(prefix + "skip").withStyle(ChatFormatting.GRAY);
-      case LOCKED -> Component.translatable(prefix + "locked").withStyle(ChatFormatting.GRAY);
-      case UNLOCKED ->
-          Component.translatable(prefix + "unlocked").withStyle(ChatFormatting.DARK_GREEN);
       case EMPTY -> Component.translatable(prefix + "empty").withStyle(ChatFormatting.DARK_GRAY);
     };
   }
@@ -656,8 +744,6 @@ public abstract class RewardScreen extends Screen {
     switch (day.state()) {
       case HIDDEN -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_GIFT);
       case SKIP, SKIPPED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_SKIP);
-      case LOCKED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_LOCK);
-      case UNLOCKED -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_UNLOCK);
       case EMPTY -> GuiSprites.icon(guiGraphics, x, y, GuiSprites.ICON_NONE);
       default -> {
         if (day.isRewardHidden()) {
@@ -685,7 +771,7 @@ public abstract class RewardScreen extends Screen {
     }
 
     switch (day.state()) {
-      case HIDDEN, SKIP, SKIPPED, LOCKED, UNLOCKED, EMPTY -> {
+      case HIDDEN, SKIP, SKIPPED, EMPTY -> {
         return;
       }
       default -> {
@@ -738,6 +824,10 @@ public abstract class RewardScreen extends Screen {
   }
 
   public static String monthName(int month) {
+    return monthName(month, TextStyle.FULL);
+  }
+
+  public static String monthName(int month, TextStyle textStyle) {
     if (month < 1 || month > 12) {
       return "";
     }
@@ -748,7 +838,7 @@ public abstract class RewardScreen extends Screen {
     } catch (RuntimeException exception) {
       // Keep the default locale.
     }
-    return Month.of(month).getDisplayName(TextStyle.FULL, locale);
+    return Month.of(month).getDisplayName(textStyle, locale);
   }
 
   @Override
@@ -756,7 +846,7 @@ public abstract class RewardScreen extends Screen {
     double mouseX = event.x();
     double mouseY = event.y();
     int button = event.button();
-    if (button == 0) {
+    if (button == InputConstants.MOUSE_BUTTON_LEFT) {
       Track selected = this.getTabAt(mouseX, mouseY);
       if (selected != null) {
         if (!selected.id().equals(this.track.id())) {

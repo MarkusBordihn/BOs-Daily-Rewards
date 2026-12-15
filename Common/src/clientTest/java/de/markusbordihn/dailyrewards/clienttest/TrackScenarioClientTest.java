@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -45,13 +44,6 @@ class TrackScenarioClientTest extends ClientTestBase {
       List.of("default", "special", "monthly_commands");
   private static final List<String> SCREEN_STYLES =
       List.of("classic", "calendar", "streak", "advent", "banner");
-  private static final String CLASSIC_SCREEN_ID = REWARD_SCREEN_PACKAGE + "classicrewardscreen";
-
-  private static void disableTracks(String... trackIds) {
-    for (String trackId : trackIds) {
-      client.runCommand("dailyrewards disable " + trackId);
-    }
-  }
 
   private static void installPreset(String preset) {
     client.runCommand("dailyrewards preset " + preset);
@@ -73,23 +65,14 @@ class TrackScenarioClientTest extends ClientTestBase {
   }
 
   @AfterEach
-  void restoreModernTracks() throws IOException {
-    client.runCommand("dailyrewards debug time reset");
-    client.runCommand("dailyrewards config clear");
-    for (String trackId : PRESET_ONLY_TRACK_IDS) {
-      if (Files.deleteIfExists(trackFile(trackId))) {
-        client.runCommand("dailyrewards remove " + trackId);
-      }
-    }
-    for (String trackId : MODERN_TRACK_IDS) {
-      client.runCommand("dailyrewards enable " + trackId);
-    }
+  void restoreTracksAndRewardTime() throws IOException {
+    restoreModernTracks(PRESET_ONLY_TRACK_IDS);
   }
 
   @Test
   @DisplayName("A single track opens without tabs")
   void singleTrack() {
-    disableTracks("welcome_package", "login_streak", "advent", "christmas");
+    disableTracks(List.of("welcome_package", "login_streak", "advent", "christmas"));
 
     openRewardScreen();
     client.assertLayoutClean();
@@ -99,15 +82,13 @@ class TrackScenarioClientTest extends ClientTestBase {
   @Test
   @DisplayName("Two tracks show two tabs and both can be opened")
   void twoTracks() {
-    disableTracks("welcome_package", "advent", "christmas");
+    disableTracks(List.of("welcome_package", "advent", "christmas"));
 
-    client.runCommand("dailyrewards open monthly");
-    awaitRewardScreen();
+    openTrack("monthly");
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/two_tracks_monthly");
 
-    client.runCommand("dailyrewards open login_streak");
-    awaitRewardScreen();
+    openTrack("login_streak");
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/two_tracks_login_streak");
   }
@@ -115,7 +96,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   @Test
   @DisplayName("No enabled track keeps the game open instead of an empty screen")
   void noTracks() {
-    disableTracks(MODERN_TRACK_IDS.toArray(String[]::new));
+    disableModernTracks();
 
     client.runCommand("dailyrewards");
     client.assertNever(Duration.ofSeconds(1), Until.screenNot(Until.NO_SCREEN_ID));
@@ -126,7 +107,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   @DisplayName("Classic preset alone shows the combined classic views")
   void classicPresetOnly() {
     installPreset("classic");
-    disableTracks(MODERN_TRACK_IDS.toArray(String[]::new));
+    disableModernTracks();
 
     assertEquals(CLASSIC_SCREEN_ID, openRewardScreen());
     client.assertLayoutClean();
@@ -145,8 +126,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   void classicPresetWithModernTracks() {
     installPreset("classic");
 
-    client.runCommand("dailyrewards open default");
-    assertEquals(CLASSIC_SCREEN_ID, awaitRewardScreen());
+    assertEquals(CLASSIC_SCREEN_ID, openTrack("default"));
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/classic_with_modern");
   }
@@ -158,8 +138,7 @@ class TrackScenarioClientTest extends ClientTestBase {
     installPreset("classic");
     installPreset("server");
 
-    client.runCommand("dailyrewards test " + style + " monthly");
-    awaitRewardScreen();
+    openTrackInStyle("monthly", style);
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/many_tracks_" + style);
   }
@@ -168,8 +147,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   @MethodSource("trackStyleCombinations")
   @DisplayName("Every modern track renders in every style")
   void trackInStyle(String trackId, String style) {
-    client.runCommand("dailyrewards test " + style + " " + trackId);
-    awaitRewardScreen();
+    openTrackInStyle(trackId, style);
     client.assertLayoutClean();
     client.saveScreenshot("tracks/" + trackId + "_" + style);
   }
@@ -178,8 +156,7 @@ class TrackScenarioClientTest extends ClientTestBase {
   @DisplayName("Streak view pages through a long track with the side buttons")
   void streakPaging() {
     client.runCommand("dailyrewards debug time set " + LocalDate.now().getYear() + "-01-02");
-    client.runCommand("dailyrewards test streak monthly");
-    awaitRewardScreen();
+    openTrackInStyle("monthly", "streak");
     client.saveScreenshot("scenarios/streak_page_first");
 
     client.click(By.tooltipTranslationKey(NEXT_PAGE_TOOLTIP_KEY));
@@ -200,8 +177,7 @@ class TrackScenarioClientTest extends ClientTestBase {
     client.runCommand("dailyrewards debug time set " + LocalDate.now().getYear() + "-12-02");
     grantOnlineTimeRewards("advent");
 
-    client.runCommand("dailyrewards open advent");
-    awaitRewardScreen();
+    openTrack("advent");
     awaitClaimableReward();
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/advent_in_season");
@@ -215,8 +191,7 @@ class TrackScenarioClientTest extends ClientTestBase {
 
     client.runCommand("dailyrewards debug time set " + year + "-12-06");
     grantOnlineTimeRewards("advent");
-    client.runCommand("dailyrewards open advent");
-    awaitRewardScreen();
+    openTrack("advent");
     awaitClaimableReward();
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/advent_st_nicholas");
@@ -224,8 +199,7 @@ class TrackScenarioClientTest extends ClientTestBase {
     client.closeAllScreens();
     client.runCommand("dailyrewards debug time set " + year + "-12-25");
     grantOnlineTimeRewards("christmas");
-    client.runCommand("dailyrewards open christmas");
-    awaitRewardScreen();
+    openTrack("christmas");
     awaitClaimableReward();
     client.assertLayoutClean();
     client.saveScreenshot("scenarios/christmas_day");

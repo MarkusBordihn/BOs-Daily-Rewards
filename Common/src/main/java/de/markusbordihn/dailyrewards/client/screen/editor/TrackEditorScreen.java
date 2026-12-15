@@ -19,6 +19,7 @@
 
 package de.markusbordihn.dailyrewards.client.screen.editor;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientNetworkHandler;
 import de.markusbordihn.dailyrewards.client.TrackEditorData.EditorDay;
@@ -700,7 +701,7 @@ public class TrackEditorScreen extends Screen {
     double mouseX = event.x();
     double mouseY = event.y();
     int button = event.button();
-    if (button != 0) {
+    if (button != InputConstants.MOUSE_BUTTON_LEFT) {
       return super.mouseClicked(event, doubleClick);
     }
 

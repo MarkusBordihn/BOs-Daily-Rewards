@@ -44,7 +44,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.BinaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -125,7 +129,7 @@ public class ServerNetworkHandler {
             buildTrack(track, state, plan, dayStates, profile, today, overrideStyle, registries));
       }
 
-      addOlderRewards(older, track.id(), state, dayStates, registries);
+      addOlderRewards(older, track, state, dayStates, today, registries);
     }
     addRewardsOfRemovedTracks(older, profile, registries);
     payload.put(NetworkMessages.KEY_TRACKS, tracks);
@@ -135,18 +139,26 @@ public class ServerNetworkHandler {
 
   private static void addOlderRewards(
       ListTag older,
-      String trackId,
+      TrackDefinition track,
       TrackState state,
       List<DayState> dayStates,
+      LocalDate today,
       HolderLookup.Provider registries) {
+    Set<PendingReward> milestonesInGrid =
+        IntStream.range(0, dayStates.size())
+            .filter(index -> dayStates.get(index) == DayState.CLAIMABLE)
+            .mapToObj(index -> TrackLogic.findMilestonePending(track, state, index, today))
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
     for (PendingReward pendingReward : state.pending()) {
       boolean visibleInGrid =
-          pendingReward.period().equals(state.periodKey())
-              && pendingReward.day() >= 0
-              && pendingReward.day() < dayStates.size()
-              && dayStates.get(pendingReward.day()) == DayState.CLAIMABLE;
+          milestonesInGrid.contains(pendingReward)
+              || (pendingReward.period().equals(state.periodKey())
+                  && pendingReward.day() >= 0
+                  && pendingReward.day() < dayStates.size()
+                  && dayStates.get(pendingReward.day()) == DayState.CLAIMABLE);
       if (!visibleInGrid) {
-        older.add(createOlderRewardTag(trackId, pendingReward, registries));
+        older.add(createOlderRewardTag(track.id(), pendingReward, registries));
       }
     }
   }
@@ -199,6 +211,10 @@ public class ServerNetworkHandler {
     if (track.display().banner() != null) {
       tag.putString("Banner", track.display().banner());
     }
+    if (track.display().theme() != null) {
+      tag.putString("Theme", track.display().theme());
+    }
+    tag.putBoolean("ShuffleDoors", track.display().shuffleDoors());
     tag.putString("Missed", track.missedDays().id());
     tag.putInt("Progress", TrackLogic.progress(track, state, today));
     tag.putInt("Length", plan.size());
@@ -256,25 +272,17 @@ public class ServerNetworkHandler {
       } else if (showsAdventDoors && displayEntry.rarity().compareTo(RewardRarity.RARE) >= 0) {
         dayTag.putBoolean("Special", true);
       }
-      Integer milestone = milestoneFor(track, state, index, today);
+      Integer milestone = TrackLogic.milestoneAtDay(track, state, index, today);
       if (milestone != null) {
         dayTag.putInt("Milestone", milestone);
+        if (dayState == DayState.CLAIMABLE
+            && TrackLogic.findMilestonePending(track, state, index, today) != null) {
+          dayTag.putBoolean("MilestoneReady", true);
+        }
       }
       days.add(dayTag);
     }
     return days;
-  }
-
-  private static Integer milestoneFor(
-      TrackDefinition track, TrackState state, int index, LocalDate today) {
-    if (track.rewards().milestones().isEmpty() || track.type() != TrackType.STREAK) {
-      return null;
-    }
-    int streak = TrackLogic.isStreakBroken(track, state, today) ? 0 : state.streak();
-    boolean startsNewCycleOrReset = TrackLogic.nextIndex(track, state, today) == 0;
-    int rewarded = startsNewCycleOrReset ? 0 : TrackLogic.progress(track, state, today);
-    int streakAtDay = streak - rewarded + index + 1;
-    return track.rewards().milestones().containsKey(streakAtDay) ? streakAtDay : null;
   }
 
   public static ItemStack trackIcon(TrackDefinition track, HolderLookup.Provider registries) {

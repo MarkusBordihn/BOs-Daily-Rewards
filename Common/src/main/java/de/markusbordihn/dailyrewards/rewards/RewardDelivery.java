@@ -43,7 +43,8 @@ public class RewardDelivery {
 
   private RewardDelivery() {}
 
-  public static RewardEntry give(ServerPlayer serverPlayer, RewardEntry entry, int dayNumber) {
+  public static RewardEntry give(
+      ServerPlayer serverPlayer, RewardEntry entry, ClaimContext claimContext) {
     return switch (entry.type()) {
       case ITEM -> giveItemReward(serverPlayer, entry);
       case XP -> {
@@ -51,7 +52,7 @@ public class RewardDelivery {
         yield null;
       }
       case COMMAND -> {
-        runRewardCommands(serverPlayer, entry, dayNumber);
+        runRewardCommands(serverPlayer, entry, claimContext);
         yield null;
       }
       case LOOT_TABLE -> giveLootTableReward(serverPlayer, entry);
@@ -111,7 +112,7 @@ public class RewardDelivery {
   }
 
   private static void runRewardCommands(
-      ServerPlayer serverPlayer, RewardEntry entry, int dayNumber) {
+      ServerPlayer serverPlayer, RewardEntry entry, ClaimContext claimContext) {
     // Commands run as the player (@s, ~ ~ ~) with the permission level of the server.
     CommandSourceStack commandSourceStack =
         serverPlayer
@@ -123,7 +124,10 @@ public class RewardDelivery {
           command
               .replace("%player%", serverPlayer.getGameProfile().name())
               .replace("%uuid%", serverPlayer.getUUID().toString())
-              .replace("%day%", Integer.toString(dayNumber));
+              .replace("%day%", Integer.toString(claimContext.dayNumber()))
+              .replace("%track%", claimContext.trackId())
+              .replace("%streak%", Integer.toString(claimContext.streak()))
+              .replace("%total%", Integer.toString(claimContext.totalDays()));
       if (resolvedCommand.startsWith("/")) {
         resolvedCommand = resolvedCommand.substring(1);
       }
@@ -142,4 +146,6 @@ public class RewardDelivery {
     serverPlayer.sendSystemMessage(
         Messages.prefix().append(Messages.rewardNotAvailable(entry.id())));
   }
+
+  public record ClaimContext(String trackId, int dayNumber, int streak, int totalDays) {}
 }

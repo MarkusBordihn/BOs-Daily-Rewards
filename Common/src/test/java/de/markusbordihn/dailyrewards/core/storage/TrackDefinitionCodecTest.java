@@ -126,14 +126,15 @@ class TrackDefinitionCodecTest {
  "screen": "calendar", "order": 3, "missed_days": "reset", "online_minutes": 15,
  "auto_reward": false, "auto_claim": true, "preview": false, "notify_join": false,
  "notify_reward": false, "shuffle": true, "permission_level": 2, "players": ["Kaworru"],
- "cycle_length": 12, "hide_completed": false, "banner": "myserver:winter/top",
+ "cycle_length": 12, "hide_completed": false, "banner": "myserver:winter/top", "theme": "christmas",
+ "shuffle_doors": false,
  "days": [
    "minecraft:bread*8",
    {"item": "minecraft:diamond_sword[minecraft:damage=3,minecraft:custom_name='{\\"text\\":\\"Frost\\"}']", "rarity": "epic"},
    ["minecraft:apple", {"xp": 50}],
    {"commands": ["give %player% minecraft:emerald 5", "say hi"], "icon": "emerald", "name": "Emeralds"},
    {"loot_table": "chests/simple_dungeon"},
-   "skip_day", "lock_day", "empty", "othermod:magic_gem*3"
+   "skip_day", "empty", "othermod:magic_gem*3"
  ],
  "milestones": {"7": ["minecraft:diamond*2"]},
  "fill": {"mode": "random", "normal": ["minecraft:bread"], "rare": ["minecraft:diamond"],
@@ -142,7 +143,17 @@ class TrackDefinitionCodecTest {
     assertEquals(TrackType.EVENT, track.type());
     assertFalse(track.hideCompleted());
     assertEquals("myserver:winter/top", track.display().banner());
+    assertEquals("christmas", track.display().theme());
+    assertFalse(track.display().shuffleDoors());
     assertRoundTrips(track, "event");
+  }
+
+  @Test
+  @DisplayName("Doors are shuffled by default and the default is not exported")
+  void doorsAreShuffledByDefault() {
+    TrackDefinition track = parse("doors", "{\"type\": \"streak\", \"days\": [\"bread\"]}");
+    assertTrue(track.display().shuffleDoors());
+    assertFalse(track.toJson().has("shuffle_doors"));
   }
 
   @Test
