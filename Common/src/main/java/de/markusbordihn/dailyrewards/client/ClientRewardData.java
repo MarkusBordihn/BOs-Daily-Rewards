@@ -101,8 +101,12 @@ public class ClientRewardData {
     return null;
   }
 
-  public List<OlderReward> getOlderRewards() {
-    return this.olderRewards;
+  public List<OlderReward> getOlderRewardsShownOn(String trackId) {
+    return this.olderRewards.stream()
+        .filter(
+            olderReward ->
+                olderReward.track().equals(trackId) || this.getTrack(olderReward.track()) == null)
+        .toList();
   }
 
   public String getSelectedTrack() {
@@ -140,6 +144,8 @@ public class ClientRewardData {
       TrackType type,
       ScreenStyle style,
       String banner,
+      String theme,
+      boolean shuffleDoors,
       MissedDayPolicy missedDays,
       int progress,
       int length,
@@ -165,6 +171,8 @@ public class ClientRewardData {
           TrackType.parse(tag.getString("Type"), TrackType.MONTHLY),
           ScreenStyle.parse(tag.getString("Style"), ScreenStyle.CALENDAR),
           tag.getString("Banner"),
+          tag.getString("Theme"),
+          tag.getBoolean("ShuffleDoors"),
           MissedDayPolicy.parse(tag.getString("Missed"), MissedDayPolicy.KEEP),
           tag.getInt("Progress"),
           tag.getInt("Length"),
@@ -197,6 +205,9 @@ public class ClientRewardData {
         if (day.state() == DayState.CLAIMABLE) {
           count++;
         }
+        if (day.milestoneReady()) {
+          count++;
+        }
       }
       return count;
     }
@@ -227,6 +238,7 @@ public class ClientRewardData {
       List<Component> lines,
       RewardRarity rarity,
       int milestone,
+      boolean milestoneReady,
       boolean special,
       boolean rewardWithheld) {
 
@@ -238,6 +250,7 @@ public class ClientRewardData {
           parseLines(tag.getList("Lines", Tag.TAG_STRING)),
           RewardRarity.parse(tag.getString("Rarity")),
           tag.getInt("Milestone"),
+          tag.getBoolean("MilestoneReady"),
           tag.getBoolean("Special"),
           !tag.contains("Item"));
     }
@@ -253,7 +266,6 @@ public class ClientRewardData {
     public boolean isRewardHidden() {
       return this.rewardWithheld
           && this.state != DayState.SKIP
-          && this.state != DayState.LOCKED
           && this.state != DayState.EMPTY;
     }
   }

@@ -24,10 +24,9 @@ import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolde
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommandForResult;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.trackState;
 
-import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
@@ -349,7 +348,8 @@ public class RewardFlowGameTests {
 
       Files.writeString(file, "{\"type\": \"streak\", \"days\": [", StandardCharsets.UTF_8);
       List<String> feedback = new ArrayList<>();
-      executeCommand(helper, recordingFeedback(adminSource, feedback), "import " + original.id());
+      runCommandForResult(
+          helper, recordingFeedback(adminSource, feedback), "import " + original.id());
       helper.assertTrue(
           original.equals(TrackRegistry.get(original.id())),
           "A broken file replaced the world copy: " + TrackRegistry.get(original.id()));
@@ -513,19 +513,5 @@ public class RewardFlowGameTests {
             return false;
           }
         });
-  }
-
-  private static int executeCommand(
-      GameTestHelper helper, CommandSourceStack source, String command) {
-    try {
-      return helper
-          .getLevel()
-          .getServer()
-          .getCommands()
-          .getDispatcher()
-          .execute(Constants.MOD_COMMAND + " " + command, source);
-    } catch (CommandSyntaxException exception) {
-      throw new GameTestAssertException("Command " + command + " was rejected: " + exception);
-    }
   }
 }

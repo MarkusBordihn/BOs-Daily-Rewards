@@ -125,7 +125,6 @@ public record RewardEntry(
       case LOOT_TABLE -> "minecraft:chest";
       case XP -> "minecraft:experience_bottle";
       case SKIP_DAY -> MOD_NAMESPACE + "skip_day";
-      case LOCK_DAY -> MOD_NAMESPACE + "lock_day";
       case EMPTY -> MOD_NAMESPACE + "empty_reward";
     };
   }
@@ -242,7 +241,7 @@ public record RewardEntry(
                         iconValue,
                         nameValue,
                         rarityValue));
-        case SKIP_DAY, LOCK_DAY -> DataResult.success(special(entryType));
+        case SKIP_DAY -> DataResult.success(special(entryType));
         case EMPTY ->
             "empty".equals(this.type)
                 ? DataResult.success(EMPTY)

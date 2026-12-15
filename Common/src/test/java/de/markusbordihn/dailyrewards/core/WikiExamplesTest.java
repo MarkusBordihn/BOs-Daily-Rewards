@@ -305,7 +305,7 @@ class WikiExamplesTest {
         examples++;
       }
     }
-    assertTrue(examples >= 11, "reward format examples: " + examples);
+    assertTrue(examples >= 10, "reward format examples: " + examples);
   }
 
   @Test

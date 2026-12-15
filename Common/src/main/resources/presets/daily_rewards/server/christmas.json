@@ -3,6 +3,7 @@
   "icon": "minecraft:spruce_sapling",
   "type": "event",
   "screen": "advent",
+  "theme": "christmas",
   "missed_days": "calendar",
   "order": 3,
   "start": "12-25",

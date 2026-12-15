@@ -35,4 +35,9 @@ public class TextClipping {
     int textWidth = Math.max(0, maxWidth - font.width(ELLIPSIS));
     return font.plainSubstrByWidth(text, textWidth).stripTrailing() + ELLIPSIS;
   }
+
+  public static int secondTextWidth(int availableWidth, int firstTextWidth, int secondTextWidth) {
+    return Math.min(
+        secondTextWidth, Math.max(availableWidth / 2, availableWidth - firstTextWidth));
+  }
 }

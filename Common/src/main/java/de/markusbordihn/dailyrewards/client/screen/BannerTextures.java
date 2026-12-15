@@ -21,7 +21,6 @@ package de.markusbordihn.dailyrewards.client.screen;
 
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 
@@ -36,13 +35,7 @@ public class BannerTextures {
   private BannerTextures() {}
 
   public static ResourceLocation find(Track track) {
-    ResourceLocation configured = location(track.banner());
-    if (configured != null && exists(configured)) {
-      return configured;
-    }
-
-    ResourceLocation byTrackId = location(track.id());
-    return byTrackId != null && exists(byTrackId) ? byTrackId : null;
+    return TextureLookup.findFirst(FOLDER, ".png", track.banner(), track.id());
   }
 
   public static ResourceLocation findOrFallback(Track track) {
@@ -72,20 +65,5 @@ public class BannerTextures {
         regionHeight,
         ASPECT_WIDTH,
         ASPECT_HEIGHT);
-  }
-
-  private static ResourceLocation location(String name) {
-    if (name == null || name.isEmpty()) {
-      return null;
-    }
-
-    int separator = name.indexOf(':');
-    String namespace = separator < 0 ? Constants.MOD_ID : name.substring(0, separator);
-    return ResourceLocation.tryParse(
-        namespace + ":" + FOLDER + name.substring(separator + 1) + ".png");
-  }
-
-  private static boolean exists(ResourceLocation location) {
-    return Minecraft.getInstance().getResourceManager().getResource(location).isPresent();
   }
 }

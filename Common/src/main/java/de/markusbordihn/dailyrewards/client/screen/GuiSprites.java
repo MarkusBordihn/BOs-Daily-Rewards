@@ -37,18 +37,12 @@ public class GuiSprites {
   public static final ResourceLocation BANNER =
       new ResourceLocation(Constants.MOD_ID, "textures/gui/banner.png");
 
-  public static final ResourceLocation CLASSIC_COMPACT =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/compact_screen.png");
-  public static final ResourceLocation CLASSIC_COMPACT_COMBINED =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/compact_screen_combined.png");
-  public static final ResourceLocation CLASSIC_OVERVIEW =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/overview_screen.png");
-  public static final ResourceLocation CLASSIC_SPECIAL_OVERVIEW =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/special_overview_screen.png");
+  public static final ResourceLocation CLASSIC =
+      new ResourceLocation(Constants.MOD_ID, "textures/gui/classic.png");
+  public static final ResourceLocation CLASSIC_ICONS =
+      new ResourceLocation(Constants.MOD_ID, "textures/gui/classic_icons.png");
   public static final ResourceLocation VANILLA_ADVANCEMENT_TABS =
       new ResourceLocation("minecraft", "textures/gui/advancements/tabs.png");
-  public static final ResourceLocation CLASSIC_ICONS =
-      new ResourceLocation(Constants.MOD_ID, "textures/container/icons.png");
   public static final ResourceLocation VANILLA_CHEST =
       new ResourceLocation("minecraft", "textures/gui/container/generic_54.png");
 
@@ -66,8 +60,6 @@ public class GuiSprites {
   public static final int ICON_SIZE = 16;
   public static final int ICON_CHECK = 0;
   public static final int ICON_CROSS = 16;
-  public static final int ICON_LOCK = 32;
-  public static final int ICON_UNLOCK = 48;
   public static final int ICON_GIFT = 64;
   public static final int ICON_NONE = 80;
   public static final int ICON_SKIP = 96;
@@ -135,8 +127,6 @@ public class GuiSprites {
   public static final int CLASSIC_MARKER_HIDDEN = 16;
   public static final int CLASSIC_MARKER_SKIP = 32;
   public static final int CLASSIC_MARKER_SKIPPED = 48;
-  public static final int CLASSIC_MARKER_LOCK = 64;
-  public static final int CLASSIC_MARKER_UNLOCK = 80;
   public static final int CLASSIC_MARKER_EMPTY = 96;
   public static final int ICON_SWITCH = 112;
   public static final int PAGE_CHEVRON_WIDTH = 7;

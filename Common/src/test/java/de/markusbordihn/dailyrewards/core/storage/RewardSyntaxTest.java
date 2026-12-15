@@ -66,7 +66,7 @@ class RewardSyntaxTest {
   void parsesLegacySpecialDays() {
     assertEquals(RewardType.SKIP_DAY, RewardSyntax.parseShorthand("skip_day").type());
     assertEquals(
-        RewardType.LOCK_DAY, RewardSyntax.parseShorthand("daily_rewards:lock_day").type());
+        RewardType.SKIP_DAY, RewardSyntax.parseShorthand("daily_rewards:lock_day").type());
     assertFalse(RewardSyntax.parseShorthand("skip_day").isClaimable());
   }
 

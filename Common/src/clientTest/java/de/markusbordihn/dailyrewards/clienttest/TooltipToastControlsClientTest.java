@@ -24,21 +24,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.GameLog;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.Parameters;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
-import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiBounds;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.GuiWidget;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.api.StateGuiGetResult;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -52,12 +46,6 @@ class TooltipToastControlsClientTest extends ClientTestBase {
           + "\"online_minutes\":30,\"notify_reward\":true,\"days\":["
           + String.join(",", Collections.nCopies(7, "\"minecraft:diamond*3\""))
           + "]}";
-  private static final String CALENDAR_SCREEN_ID = REWARD_SCREEN_PACKAGE + "calendarrewardscreen";
-  private static final int CALENDAR_PANEL_WIDTH = 232;
-  private static final int EDITOR_BUTTON_GAP = 4;
-  private static final int FIRST_CELL_CENTER_X = 5 + 15;
-  private static final int FIRST_CELL_CENTER_Y = 44 + 13;
-  private static final long TOAST_SLIDE_IN_TICKS = 30;
   private static final String LIST_ENTRY_ROLE = "listentry";
   private static final String UNBOUND_KEY = "key.keyboard.unknown";
   private static final double SCROLL_STEP_DELTA = -3.0d;
@@ -65,47 +53,21 @@ class TooltipToastControlsClientTest extends ClientTestBase {
 
   @BeforeEach
   void startWithFeedbackTrackOnly() throws IOException {
-    client.closeAllScreens();
-    client.runCommand("dailyrewards config clear");
-    for (String trackId : MODERN_TRACK_IDS) {
-      client.runCommand("dailyrewards disable " + trackId);
-    }
-    Path file = trackFile(TRACK_ID);
-    Files.createDirectories(file.getParent());
-    Files.writeString(file, TRACK_JSON, StandardCharsets.UTF_8);
-    client.runCommand("dailyrewards import " + TRACK_ID);
+    startWithoutModernTracks();
+    installTrack(TRACK_ID, TRACK_JSON);
   }
 
   @AfterEach
   void restoreTracksAndRewardTime() throws IOException {
-    client.closeAllScreens();
-    client.runCommand("dailyrewards debug time reset");
-    if (Files.deleteIfExists(trackFile(TRACK_ID))) {
-      client.runCommand("dailyrewards remove " + TRACK_ID);
-    }
-    client.runCommand("dailyrewards config clear");
-    for (String trackId : MODERN_TRACK_IDS) {
-      client.runCommand("dailyrewards enable " + trackId);
-    }
+    restoreModernTracks(List.of(TRACK_ID));
   }
 
   private static void openCalendar() {
-    client.runCommand("dailyrewards test calendar " + TRACK_ID);
-    assertEquals(CALENDAR_SCREEN_ID, awaitRewardScreen());
+    assertEquals(CALENDAR_SCREEN_ID, openTrackInStyle(TRACK_ID, "calendar"));
   }
 
   private static void hoverFirstRewardDay() {
-    GuiBounds editorButton =
-        GuiWidget.from(client.widget(By.tooltipTranslationKey(EDITOR_TOOLTIP_KEY))).bounds();
-    long panelLeft = editorButton.x() - EDITOR_BUTTON_GAP - CALENDAR_PANEL_WIDTH;
-    long panelTop = editorButton.y();
-    client
-        .input()
-        .mouseMove(
-            Parameters.of()
-                .with("mode", "absolute")
-                .with("x", panelLeft + FIRST_CELL_CENTER_X)
-                .with("y", panelTop + FIRST_CELL_CENTER_Y));
+    client.input().mouseMove(calendarDayCenter(0).with("mode", "absolute"));
     client.await(Until.settled(5));
   }
 
@@ -185,11 +147,8 @@ class TooltipToastControlsClientTest extends ClientTestBase {
   void rewardToast() {
     client.renderSettings(Parameters.of().with("toasts", true));
     openCalendar();
-    client.runCommand("dailyrewards debug time add 1 days");
-
-    GameLog.Mark beforeGrant = client.gameLog().mark();
-    client.runCommand("dailyrewards debug online @s 30");
-    client.awaitLogLine(beforeGrant, Pattern.compile("Granted " + TRACK_ID + " day"));
+    startNextRewardDay();
+    grantOnlineTimeRewards(TRACK_ID);
     client.await(Until.ticksElapsed(TOAST_SLIDE_IN_TICKS));
     client.saveScreenshot("feedback/reward_toast");
   }

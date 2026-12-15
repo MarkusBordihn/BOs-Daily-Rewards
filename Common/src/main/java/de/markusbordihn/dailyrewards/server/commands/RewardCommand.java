@@ -157,7 +157,11 @@ public class RewardCommand extends Command {
         for (PendingReward pendingReward : state.pending()) {
           MutableComponent line =
               Component.literal(
-                      " [" + pendingReward.period() + " day " + (pendingReward.day() + 1) + "] ")
+                      " ["
+                          + pendingReward.period()
+                          + " day "
+                          + TrackLogic.dayNumber(pendingReward)
+                          + "] ")
                   .withStyle(ChatFormatting.GOLD);
           for (Component name : RewardItems.describe(pendingReward.entries())) {
             line.append(name).append(" ");
@@ -203,6 +207,17 @@ public class RewardCommand extends Command {
     if (track == null) {
       return FAILURE;
     }
+
+    setProgress(serverPlayer, track, days);
+    RewardManager.syncIfScreenOpen(serverPlayer);
+    return sendSuccessMessage(
+        source,
+        Component.literal("Set " + track.id() + " progress and streak of ")
+            .append(serverPlayer.getName())
+            .append(" to " + days));
+  }
+
+  static void setProgress(ServerPlayer serverPlayer, TrackDefinition track, int days) {
     LocalDate today = RewardManager.today();
     List<Integer> rewardedDays =
         IntStream.range(0, Math.min(days, TrackLogic.periodLength(track, today))).boxed().toList();
@@ -215,12 +230,6 @@ public class RewardCommand extends Command {
                     .withRewardedDays(rewardedDays)
                     .withStreak(days)
                     .withLastRewardDate(days > 0 ? today.minusDays(1).toString() : ""));
-    RewardManager.syncIfScreenOpen(serverPlayer);
-    return sendSuccessMessage(
-        source,
-        Component.literal("Set " + track.id() + " progress and streak of ")
-            .append(serverPlayer.getName())
-            .append(" to " + days));
   }
 
   private static TrackState removeDay(TrackState state, int day, LocalDate today) {

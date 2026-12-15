@@ -145,7 +145,7 @@ public final class RewardSyntax {
         entry.commands().forEach(commandList::add);
         json.add("commands", commandList);
       }
-      case SKIP_DAY, LOCK_DAY, EMPTY -> {
+      case SKIP_DAY, EMPTY -> {
         return new JsonPrimitive(entry.type().id());
       }
     }
@@ -264,8 +264,7 @@ public final class RewardSyntax {
       text = text.substring(RewardEntry.MOD_NAMESPACE.length());
     }
     return switch (text) {
-      case "skip_day" -> RewardType.SKIP_DAY;
-      case "lock_day" -> RewardType.LOCK_DAY;
+      case "skip_day", RewardType.REMOVED_LOCK_DAY_ID -> RewardType.SKIP_DAY;
       case "empty", "empty_reward", "none" -> RewardType.EMPTY;
       default -> null;
     };
