@@ -5,6 +5,27 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 6.1.0
+
+- Fixed "from earlier" listing clicked milestones and unclaimed rewards of other tracks.
+- Fixed tracks after the seventh having no tab and long titles overlapping other text.
+- Fixed `/dailyrewards reward list` showing milestones one day too late.
+- Fixed the `daily_rewards.cfg` header, edited track files need `/dailyrewards import <id>`.
+- Fixed tracks staying locked after turning the debug time back.
+- Changed the progress text to "0 of 7 days" and a broken streak to "restarted".
+- Changed finished `once` tracks to stay open until the next day instead of switching the tab.
+- Changed the screen style "Advent calendar" to "Door calendar" without snow, the id stays `advent`. Add `"theme": "christmas"` to existing `advent` tracks to keep the snow.
+- Changed the classic screen textures, resource packs for it need an update.
+- Removed `lock_day`, existing entries are read as `skip_day`.
+- Added track themes, resource packs can give each track its own background.
+- Added `new_players_only` for tracks that only first-time players get.
+- Added `"shuffle_doors": false` to keep the calendar doors in day order.
+- Added the placeholders `%track%`, `%streak%` and `%total%` for command rewards.
+- Added 10 event banners and the door themes `halloween` and `launch_week`.
+- Added `/dailyrewards debug ready` and `debug toast` to test days, toasts and chat hints.
+- Improved the door calendar with a banner, centred doors and open and claim animations.
+- Improved the tabs, inactive tabs are darker.
+
 ### 6.0.0
 
 ⚠️ Complete rewrite for Fabric, Forge and NeoForge 26.2. Configs and player progress of 5.x

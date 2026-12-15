@@ -171,7 +171,7 @@ class WikiExamplesTest {
   void everyRewardFormatExampleParsesWithoutProblems() {
     List<WikiExamples.Block> examples = WikiExamples.rewardFormatExamples();
     examples.forEach(WikiExamplesTest::parse);
-    assertTrue(examples.size() >= 11, "reward format examples: " + examples.size());
+    assertTrue(examples.size() >= 10, "reward format examples: " + examples.size());
   }
 
   @Test

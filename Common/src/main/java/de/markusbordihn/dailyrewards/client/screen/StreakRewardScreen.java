@@ -182,7 +182,7 @@ public class StreakRewardScreen extends RewardScreen {
   protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
-        GuiSprites.STREAK,
+        this.panelTexture,
         this.leftPos,
         this.topPos,
         0,
@@ -196,21 +196,14 @@ public class StreakRewardScreen extends RewardScreen {
   @Override
   protected void renderDays(
       GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    GuiSprites.icon(guiGraphics, this.leftPos + 7, this.topPos + 24, GuiSprites.ICON_FLAME);
-    guiGraphics.text(
-        this.font,
-        this.getStreakText(),
-        this.leftPos + 26,
+    this.renderInfoLine(
+        guiGraphics,
         this.topPos + 28,
-        TEXT_COLOR,
-        false);
-    Component best =
-        Component.translatable(Constants.TEXT_PREFIX + "best_streak", this.track.bestStreak());
-    int bestWidth = this.font.width(best);
-    guiGraphics.text(
-        this.font, best, this.leftPos + WIDTH - 8 - bestWidth, this.topPos + 28, TEXT_COLOR, false);
-    GuiSprites.icon(
-        guiGraphics, this.leftPos + WIDTH - 26 - bestWidth, this.topPos + 24, GuiSprites.ICON_STAR);
+        GuiSprites.ICON_FLAME,
+        this.getStreakText(),
+        GuiSprites.ICON_STAR,
+        Component.translatable(Constants.TEXT_PREFIX + "best_streak", this.track.bestStreak()),
+        TEXT_COLOR);
 
     List<Day> days = this.track.days();
     int start = this.getPageStart();
@@ -253,7 +246,7 @@ public class StreakRewardScreen extends RewardScreen {
       if (milestone) {
         int u =
             switch (day.state()) {
-              case CLAIMED, SKIPPED, UNLOCKED -> GuiSprites.MILESTONE_CLAIMED;
+              case CLAIMED, SKIPPED -> GuiSprites.MILESTONE_CLAIMED;
               case CLAIMABLE, TODAY -> GuiSprites.MILESTONE_ACTIVE;
               default -> GuiSprites.MILESTONE_FUTURE;
             };
@@ -273,7 +266,7 @@ public class StreakRewardScreen extends RewardScreen {
             switch (day.state()) {
               case TODAY -> GuiSprites.NODE_TODAY;
               case CLAIMABLE -> GuiSprites.NODE_CLAIMABLE;
-              case CLAIMED, SKIPPED, UNLOCKED -> GuiSprites.NODE_CLAIMED;
+              case CLAIMED, SKIPPED -> GuiSprites.NODE_CLAIMED;
               case MISSED -> GuiSprites.NODE_MISSED;
               default -> GuiSprites.NODE_FUTURE;
             };
@@ -338,12 +331,12 @@ public class StreakRewardScreen extends RewardScreen {
                 this.track.progress(),
                 length,
                 this.track.cycles() + 1)
-            : Component.translatable(
-                Constants.TEXT_PREFIX + "progress", this.track.progress(), length);
+            : progressText(this.track);
+    Component fittedProgress = this.fitWidth(progress, WIDTH - 16);
     guiGraphics.text(
         this.font,
-        progress,
-        this.leftPos + WIDTH / 2 - this.font.width(progress) / 2,
+        fittedProgress,
+        this.leftPos + WIDTH / 2 - this.font.width(fittedProgress) / 2,
         barY + 10,
         TEXT_COLOR,
         false);

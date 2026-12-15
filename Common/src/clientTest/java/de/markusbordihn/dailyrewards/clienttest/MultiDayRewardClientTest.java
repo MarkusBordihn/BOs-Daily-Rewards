@@ -26,15 +26,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.By;
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -59,76 +54,28 @@ class MultiDayRewardClientTest extends ClientTestBase {
           WAITING_TRACK_ID,
           COUNTDOWN_TRACK_ID,
           ABSENCE_TRACK_PREFIX + "reset",
+          ABSENCE_TRACK_PREFIX + "keep",
           ABSENCE_TRACK_PREFIX + "calendar",
           BANNER_TRACK_ID,
           SURPRISE_TRACK_ID);
-  private static final List<String> DAY_ITEMS =
-      List.of(
-          "minecraft:bread",
-          "minecraft:apple",
-          "minecraft:carrot",
-          "minecraft:cookie",
-          "minecraft:potato",
-          "minecraft:wheat",
-          "minecraft:egg");
-  private static final String STREAK_SCREEN_ID = REWARD_SCREEN_PACKAGE + "streakrewardscreen";
-  private static final String ADVENT_SCREEN_ID = REWARD_SCREEN_PACKAGE + "adventrewardscreen";
-  private static final String BANNER_SCREEN_ID = REWARD_SCREEN_PACKAGE + "bannerrewardscreen";
   private static final int STREAK_DAYS = 31;
   private static final int STREAK_PAGE_SIZE = 7;
   private static final int BANNER_DAYS = 20;
   private static final int BANNER_PAGE_SIZE = 14;
   private static final Set<Integer> MILESTONE_DAYS = Set.of(7, 14, 31);
   private static final Set<Integer> SHOWN_STREAK_DAYS = Set.of(1, 2, 7, 14, 15, 30, 31);
-  private static final int TRACK_ONLINE_MINUTES = 30;
-  private static final int UNREACHABLE_ONLINE_MINUTES = 600;
   private static final int PLAYED_DAYS_BEFORE_ABSENCE = 3;
   private static final int ABSENT_DAYS = 5;
   private static final int UNCLAIMED_DAYS = 4;
 
   @BeforeEach
   void startWithTestTracksOnly() {
-    client.closeAllScreens();
-    client.runCommand("dailyrewards config clear");
-    for (String trackId : MODERN_TRACK_IDS) {
-      client.runCommand("dailyrewards disable " + trackId);
-    }
+    startWithoutModernTracks();
   }
 
   @AfterEach
   void restoreTracksAndRewardTime() throws IOException {
-    client.closeAllScreens();
-    client.runCommand("dailyrewards debug time reset");
-    for (String trackId : TEST_TRACK_IDS) {
-      if (Files.deleteIfExists(trackFile(trackId))) {
-        client.runCommand("dailyrewards remove " + trackId);
-      }
-    }
-    client.runCommand("dailyrewards config clear");
-    for (String trackId : MODERN_TRACK_IDS) {
-      client.runCommand("dailyrewards enable " + trackId);
-    }
-  }
-
-  private static String dayRewards(int days) {
-    return IntStream.range(0, days)
-        .mapToObj(day -> "\"" + DAY_ITEMS.get(day % DAY_ITEMS.size()) + "\"")
-        .collect(Collectors.joining(",", "\"days\":[", "]"));
-  }
-
-  private static String trackJson(
-      String title, String type, String screen, int onlineMinutes, String options) {
-    return "{\"title\":\""
-        + title
-        + "\",\"type\":\""
-        + type
-        + "\",\"screen\":\""
-        + screen
-        + "\",\"online_minutes\":"
-        + onlineMinutes
-        + ",\"notify_reward\":false,"
-        + options
-        + "}";
+    restoreModernTracks(TEST_TRACK_IDS);
   }
 
   private static String streakTrackJson() {
@@ -140,53 +87,6 @@ class MultiDayRewardClientTest extends ClientTestBase {
         dayRewards(STREAK_DAYS)
             + ",\"milestones\":{\"7\":\"minecraft:diamond\",\"14\":\"minecraft:diamond*2\","
             + "\"31\":\"minecraft:nether_star\"}");
-  }
-
-  private static void installTrack(String trackId, String json) throws IOException {
-    Path file = trackFile(trackId);
-    Files.createDirectories(file.getParent());
-    Files.writeString(file, json, StandardCharsets.UTF_8);
-    client.runCommand("dailyrewards import " + trackId);
-  }
-
-  private static String openTrack(String trackId) {
-    client.runCommand("dailyrewards open " + trackId);
-    return awaitRewardScreen();
-  }
-
-  private static String reopenTrack(String trackId) {
-    client.closeAllScreens();
-    return openTrack(trackId);
-  }
-
-  private static String openTrackInStyle(String trackId, String style) {
-    client.runCommand("dailyrewards test " + style + " " + trackId);
-    return awaitRewardScreen();
-  }
-
-  private static void startNextRewardDay() {
-    client.runCommand("dailyrewards debug time add 1 days");
-  }
-
-  private static void reachOnlineTime() {
-    client.runCommand("dailyrewards debug online @s " + TRACK_ONLINE_MINUTES);
-  }
-
-  private static void awaitClaimAllCount(int count) {
-    client.awaitWidget(
-        By.translationKey(CLAIM_ALL_COUNT_KEY),
-        widget ->
-            widget.flag("enabled")
-                && widget.optionalString("text").orElse("").contains("(" + count + ")"));
-  }
-
-  private static void claimAllOnScreen() {
-    client.click(By.translationKey(CLAIM_ALL_COUNT_KEY));
-    client.awaitWidget(By.translationKey(CLAIM_ALL_KEY), widget -> !widget.flag("enabled"));
-  }
-
-  private static String rewardList(String trackId) {
-    return client.runCommandSilently("dailyrewards reward list @s " + trackId).feedback();
   }
 
   private static boolean isPageButtonVisible(String tooltipKey) {
@@ -288,7 +188,8 @@ class MultiDayRewardClientTest extends ClientTestBase {
         trackJson(
             "Display Banner", "streak", "banner", TRACK_ONLINE_MINUTES, dayRewards(BANNER_DAYS)));
     client.runCommand("dailyrewards debug time set 2030-01-01");
-    client.runCommand("dailyrewards reward set @s " + BANNER_TRACK_ID + " " + (BANNER_PAGE_SIZE - 1));
+    client.runCommand(
+        "dailyrewards reward set @s " + BANNER_TRACK_ID + " " + (BANNER_PAGE_SIZE - 1));
     assertEquals(BANNER_SCREEN_ID, openTrack(BANNER_TRACK_ID));
     reachOnlineTime();
     awaitClaimAllCount(1);
@@ -357,7 +258,11 @@ class MultiDayRewardClientTest extends ClientTestBase {
   }
 
   @ParameterizedTest(name = "{0} track with missed_days={1}")
-  @CsvSource({"streak, reset, streak, 1", "monthly, calendar, calendar, 4"})
+  @CsvSource({
+    "streak, reset, streak, 1",
+    "streak, keep, streak, 4",
+    "monthly, calendar, calendar, 4"
+  })
   @DisplayName("A player back after 5 missed days sees exactly one new reward")
   void absentFiveDaysShowsOneNewReward(
       String type, String missedDays, String style, int expectedProgress) throws IOException {
@@ -384,6 +289,10 @@ class MultiDayRewardClientTest extends ClientTestBase {
     client.saveScreenshot("absence/" + missedDays + "_before_absence");
 
     client.runCommand("dailyrewards debug time add " + (ABSENT_DAYS + 1) + " days");
+    reopenTrack(trackId);
+    client.assertLayoutClean();
+    client.saveScreenshot("absence/" + missedDays + "_streak_lost");
+
     reachOnlineTime();
     awaitClaimAllCount(1);
     reopenTrack(trackId);
@@ -410,7 +319,11 @@ class MultiDayRewardClientTest extends ClientTestBase {
     installTrack(
         WAITING_TRACK_ID,
         trackJson(
-            "Waiting", "streak", "streak", UNREACHABLE_ONLINE_MINUTES, "\"order\":1," + dayRewards(7)));
+            "Waiting",
+            "streak",
+            "streak",
+            UNREACHABLE_ONLINE_MINUTES,
+            "\"order\":1," + dayRewards(7)));
     client.runCommand("dailyrewards debug time set 2030-04-01");
     openTrackInStyle(PILE_UP_TRACK_ID, style);
 

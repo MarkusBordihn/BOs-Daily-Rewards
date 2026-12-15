@@ -288,6 +288,29 @@ class TrackLogicTest {
   }
 
   @Test
+  void completedOnceTrackStaysVisibleUntilTheNextDay() {
+    TrackDefinition track = parse("welcome", "{\"type\":\"once\",\"days\":[\"apple\"]}");
+    LocalDate date = LocalDate.of(2026, 1, 1);
+    TrackState claimed =
+        TrackLogic.grant(track, TrackState.EMPTY, date, TrackLogic.plan(track, date, 0))
+            .state()
+            .withPending(List.of());
+    assertFalse(TrackLogic.isHiddenAsCompleted(track, claimed, date), "jumps away after claim");
+    assertTrue(TrackLogic.isHiddenAsCompleted(track, claimed, date.plusDays(1)));
+  }
+
+  @Test
+  void resetTimeShiftMovesFutureRewardDateToToday() {
+    TrackState shifted = TrackState.EMPTY.withLastRewardDate("2026-05-09");
+    TrackState corrected =
+        TrackLogic.withLastRewardDateCappedAt(shifted, LocalDate.of(2026, 5, 2));
+    assertEquals("2026-05-02", corrected.lastRewardDate());
+
+    TrackState past = TrackState.EMPTY.withLastRewardDate("2026-05-01");
+    assertEquals(past, TrackLogic.withLastRewardDateCappedAt(past, LocalDate.of(2026, 5, 2)));
+  }
+
+  @Test
   void onceTrackKeepsShowingCompletedWhenConfigured() {
     TrackDefinition track =
         parse(

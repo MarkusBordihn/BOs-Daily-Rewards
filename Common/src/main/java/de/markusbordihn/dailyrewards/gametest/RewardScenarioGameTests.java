@@ -24,14 +24,17 @@ import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.registe
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.removeWorldTracks;
 import static de.markusbordihn.dailyrewards.gametest.RewardFlowGameTests.tickOneSecond;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createMockPlayer;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.createRewardData;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.deleteFolderAfterPendingWork;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.findItem;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.loadPresetTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.parseTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.runCommand;
+import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.syncedTrack;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.trackState;
 import static de.markusbordihn.dailyrewards.gametest.RewardGameTests.writeSavedData;
 
+import de.markusbordihn.dailyrewards.client.ClientRewardData;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.data.player.PlayerProfile;
 import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
@@ -39,7 +42,6 @@ import de.markusbordihn.dailyrewards.data.track.StoredTrack;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.network.NetworkMessages;
-import de.markusbordihn.dailyrewards.network.ServerNetworkHandler;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import de.markusbordihn.dailyrewards.saveddata.RewardSavedData;
@@ -120,13 +122,13 @@ public class RewardScenarioGameTests {
 
       CompoundTag payload = createRewardData(serverPlayer);
 
-      assertRewardsOnlyOnDay(helper, syncedDays(helper, payload, adventTrack), adventTrack, 1);
-      assertRewardsOnlyOnDay(helper, syncedDays(helper, payload, hiddenTrack), hiddenTrack, 0);
+      assertRewardsOnlyOnDay(helper, syncedDays(payload, adventTrack), adventTrack, 1);
+      assertRewardsOnlyOnDay(helper, syncedDays(payload, hiddenTrack), hiddenTrack, 0);
       helper.assertTrue(
-          syncedDays(helper, payload, adventTrack).getCompoundOrEmpty(5).getBooleanOr(
+          syncedDays(payload, adventTrack).getCompoundOrEmpty(5).getBooleanOr(
               "Special", false),
           "The rare advent door lost its star");
-      ListTag previewDays = syncedDays(helper, payload, previewTrack);
+      ListTag previewDays = syncedDays(payload, previewTrack);
       for (int index = 0; index < previewDays.size(); index++) {
         helper.assertTrue(
             previewDays.getCompoundOrEmpty(index).contains("Item"),
@@ -323,7 +325,8 @@ public class RewardScenarioGameTests {
             helper,
             "gametest_server_rewards",
             "{\"type\":\"streak\",\"order\":999,\"notify_reward\":false,"
-                + "\"days\":[{\"command\":\"tag %player% add gametest_coins\"}],"
+                + "\"days\":[{\"commands\":[\"tag %player% add gametest_coins\","
+                + "\"tag %player% add %track%_%streak%_%total%\"]}],"
                 + "\"milestones\":{\"2\":[{\"commands\":[\"tag %player% add gametest_streak_%day%\","
                 + "\"dailyrewards access gametest_supporter add %player%\"]}]}}");
     ServerPlayer serverPlayer = createMockPlayer(helper);
@@ -341,6 +344,9 @@ public class RewardScenarioGameTests {
       helper.assertTrue(
           serverPlayer.entityTags().contains("gametest_coins"),
           "%player% of the day reward was not replaced: " + serverPlayer.entityTags());
+      helper.assertTrue(
+          serverPlayer.entityTags().contains("gametest_server_rewards_1_1"),
+          "%track%, %streak% or %total% was not replaced: " + serverPlayer.entityTags());
 
       helper.assertTrue(
           RewardManager.grant(serverPlayer, serverTrack, today.plusDays(1), false),
@@ -355,6 +361,90 @@ public class RewardScenarioGameTests {
     } finally {
       onlinePlayers(server).remove(serverPlayer);
       removeWorldTracks(server, supporterTrack, serverTrack);
+    }
+    helper.succeed();
+  }
+
+  public static void clickOnMilestoneDayClaimsTheMilestone(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    TrackDefinition track =
+        parseTrack(
+            helper,
+            "gametest_milestone_click",
+            "{\"type\":\"streak\",\"order\":999,\"notify_reward\":false,"
+                + "\"days\":[\"bread\",\"apple\",\"carrot\"],"
+                + "\"milestones\":{\"2\":[\"diamond*2\"]}}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    LocalDate today = RewardManager.today();
+    try {
+      registerWorldTracks(server, track);
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, track, today.minusDays(1), false),
+          "Day 1 was not granted");
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, track, today, false), "Day 2 was not granted");
+
+      CompoundTag payload = createRewardData(serverPlayer);
+      CompoundTag dayTwo = syncedDays(payload, track).getCompoundOrEmpty(1);
+      helper.assertTrue(
+          dayTwo.getIntOr("Milestone", 0) == 2 && dayTwo.getBooleanOr("MilestoneReady", false),
+          "Day 2 does not show the ready milestone: " + dayTwo);
+      ListTag olderRewards = payload.getListOrEmpty(NetworkMessages.KEY_OLDER);
+      helper.assertTrue(
+          olderRewards.isEmpty(),
+          "The milestone of day 2 is listed as older reward: " + olderRewards);
+      helper.assertTrue(
+          ClientRewardData.parse(payload, serverPlayer.registryAccess())
+                  .getTrack(track.id())
+                  .countClaimable()
+              == 3,
+          "Claim all does not count day 1, day 2 and the milestone");
+
+      helper.assertTrue(
+          RewardManager.claimDay(serverPlayer, track.id(), 1), "Clicking day 2 claimed nothing");
+      helper.assertTrue(findItem(serverPlayer, Items.APPLE).getCount() == 1, "Apple is missing");
+      helper.assertTrue(
+          findItem(serverPlayer, Items.DIAMOND).getCount() == 2,
+          "Clicking the milestone day did not claim the milestone: "
+              + trackState(serverPlayer, track).pending());
+      helper.assertTrue(
+          trackState(serverPlayer, track).pending().size() == 1,
+          "Only day 1 should stay claimable: " + trackState(serverPlayer, track).pending());
+    } finally {
+      removeWorldTracks(server, track);
+    }
+    helper.succeed();
+  }
+
+  public static void olderRewardsShowOnlyOnTheirOwnTrack(GameTestHelper helper) {
+    MinecraftServer server = helper.getLevel().getServer();
+    TrackDefinition monthlyTrack =
+        parseTrack(
+            helper,
+            "gametest_older_monthly",
+            "{\"type\":\"monthly\",\"order\":998,\"notify_reward\":false,\"days\":[\"bread\"]}");
+    TrackDefinition streakTrack =
+        parseTrack(
+            helper,
+            "gametest_older_streak",
+            "{\"type\":\"streak\",\"order\":999,\"notify_reward\":false,\"days\":[\"apple\"]}");
+    ServerPlayer serverPlayer = createMockPlayer(helper);
+    try {
+      registerWorldTracks(server, monthlyTrack, streakTrack);
+      helper.assertTrue(
+          RewardManager.grant(serverPlayer, monthlyTrack, LocalDate.of(2020, 1, 1), false),
+          "The old monthly reward was not granted");
+
+      ClientRewardData data =
+          ClientRewardData.parse(createRewardData(serverPlayer), serverPlayer.registryAccess());
+      helper.assertTrue(
+          data.getOlderRewardsShownOn(monthlyTrack.id()).size() == 1,
+          "The monthly track does not show its own older reward");
+      helper.assertTrue(
+          data.getOlderRewardsShownOn(streakTrack.id()).isEmpty(),
+          "The streak track shows the older reward of the monthly track");
+    } finally {
+      removeWorldTracks(server, monthlyTrack, streakTrack);
     }
     helper.succeed();
   }
@@ -393,7 +483,7 @@ public class RewardScenarioGameTests {
           trackState(serverPlayer, track).equals(granted),
           "Editing the track changed the granted reward: " + trackState(serverPlayer, track));
       CompoundTag dayOne =
-          syncedDays(helper, createRewardData(serverPlayer), track).getCompoundOrEmpty(0);
+          syncedDays(createRewardData(serverPlayer), track).getCompoundOrEmpty(0);
       helper.assertTrue(
           NetworkMessages.parseItemStack(dayOne.getCompoundOrEmpty("Item"), server.registryAccess())
               .is(Items.BREAD),
@@ -478,27 +568,8 @@ public class RewardScenarioGameTests {
     helper.succeed();
   }
 
-  private static CompoundTag createRewardData(ServerPlayer serverPlayer) {
-    return ServerNetworkHandler.createRewardData(
-        serverPlayer,
-        RewardManager.getData().profile(serverPlayer.getUUID()),
-        false,
-        "",
-        null,
-        null);
-  }
-
-  private static ListTag syncedDays(
-      GameTestHelper helper, CompoundTag payload, TrackDefinition track) {
-    ListTag tracks = payload.getListOrEmpty(NetworkMessages.KEY_TRACKS);
-    for (int index = 0; index < tracks.size(); index++) {
-      CompoundTag trackTag = tracks.getCompoundOrEmpty(index);
-      if (trackTag.getStringOr("Id", "").equals(track.id())) {
-        return trackTag.getListOrEmpty("Days");
-      }
-    }
-    throw new GameTestAssertException(
-        Component.literal(track.id() + " is missing in the reward data"), 0);
+  private static ListTag syncedDays(CompoundTag payload, TrackDefinition track) {
+    return syncedTrack(payload, track).getListOrEmpty("Days");
   }
 
   private static void assertRewardsOnlyOnDay(

@@ -316,7 +316,8 @@ public class DailyRewardsConfig {
     content.append("# Daily Rewards - general settings\n");
     content.append("# Works without changes, the defaults below are only for fine tuning.\n");
     content.append("# Rewards are edited in game with /dailyrewards editor or in the\n");
-    content.append("# tracks folder next to this file. Apply changes with /dailyrewards reload\n\n");
+    content.append("# tracks folder next to this file. Changes in this file apply with\n");
+    content.append("# /dailyrewards reload, edited track files with /dailyrewards import <id>\n\n");
     for (Option option : OPTIONS) {
       if (option.section() != null) {
         content.append("# ---- ").append(option.section()).append(" ----\n\n");
