@@ -129,6 +129,9 @@ public final class ModGameTests {
         "reward_tests_world_data_of_minecraft262_is_upgraded",
         RewardFlowGameTests::worldDataOfMinecraft262IsUpgraded);
     register(
+        "reward_tests_world_data_of_minecraft263_is_upgraded",
+        RewardFlowGameTests::worldDataOfMinecraft263IsUpgraded);
+    register(
         "reward_tests_export_import_round_trip_keeps_track",
         RewardFlowGameTests::exportImportRoundTripKeepsTrack);
     register(

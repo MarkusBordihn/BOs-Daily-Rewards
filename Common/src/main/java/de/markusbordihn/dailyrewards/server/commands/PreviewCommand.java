@@ -19,11 +19,10 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dailyrewards.commands.Command;
-import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
+import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackRewards;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
@@ -32,8 +31,10 @@ import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import java.time.LocalDate;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
@@ -43,26 +44,26 @@ public class PreviewCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("preview")
-        .requires(Command::canUseGameMasterCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
         .executes(context -> preview(context.getSource(), null, null))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         preview(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT),
+                            StringArgument.getString(context, TRACK_ARGUMENT),
                             null))
                 .then(
-                    Commands.argument(MONTH_ARGUMENT, StringArgumentType.word())
+                    Commands.argument(MONTH_ARGUMENT, StringArgument.word())
                         .suggests(MONTH_SUGGESTIONS)
                         .executes(
                             context ->
                                 preview(
                                     context.getSource(),
-                                    StringArgumentType.getString(context, TRACK_ARGUMENT),
-                                    StringArgumentType.getString(context, MONTH_ARGUMENT)))));
+                                    StringArgument.getString(context, TRACK_ARGUMENT),
+                                    StringArgument.getString(context, MONTH_ARGUMENT)))));
   }
 
   public static int preview(CommandSourceStack context, String trackId, String monthName) {
@@ -115,7 +116,7 @@ public class PreviewCommand extends Command {
         line.append(Component.literal("-").withStyle(ChatFormatting.DARK_GRAY));
       } else {
         List<Component> names =
-            RewardItems.describe(rewardDay.entries(), context.registryAccess());
+            RewardItems.describe(rewardDay.entries(), context.getServer().registryAccess());
         for (int nameIndex = 0; nameIndex < names.size(); nameIndex++) {
           if (nameIndex > 0) {
             line.append(", ");

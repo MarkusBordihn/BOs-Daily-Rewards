@@ -80,6 +80,9 @@ dependencies {
   if (project.hasProperty('neoforge_jei_mod') && project.neoforge_jei_mod) {
     runtimeOnly "curse.maven:jei-238222:${project.neoforge_jei_mod}"
   }
+  if (project.hasProperty('neoforge_mezz_config_mod') && project.neoforge_mezz_config_mod) {
+    runtimeOnly "curse.maven:mezzconfig-1689768:${project.neoforge_mezz_config_mod}"
+  }
 }
 
 Spec<Task> notNeoTask = { Task it -> !it.name.startsWith("neo") && !it.name.contains("Test") } as Spec<Task>

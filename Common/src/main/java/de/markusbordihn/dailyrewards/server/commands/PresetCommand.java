@@ -19,16 +19,18 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 
 public class PresetCommand extends Command {
 
@@ -38,17 +40,18 @@ public class PresetCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("preset")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
-            Commands.argument(NAME_ARGUMENT, StringArgumentType.word())
+            Commands.argument(NAME_ARGUMENT, StringArgument.word())
                 .suggests(
-                    (context, builder) ->
-                        SharedSuggestionProvider.suggest(TrackRegistry.PRESETS.keySet(), builder))
+                    SuggestionProviders.serverOnly(
+                        (server, context, builder) ->
+                            SuggestionContext.suggest(TrackRegistry.PRESETS.keySet(), builder)))
                 .executes(
                     context ->
                         installPreset(
                             context.getSource(),
-                            StringArgumentType.getString(context, NAME_ARGUMENT),
+                            StringArgument.getString(context, NAME_ARGUMENT),
                             false))
                 .then(
                     Commands.literal("overwrite")
@@ -56,7 +59,7 @@ public class PresetCommand extends Command {
                             context ->
                                 installPreset(
                                     context.getSource(),
-                                    StringArgumentType.getString(context, NAME_ARGUMENT),
+                                    StringArgument.getString(context, NAME_ARGUMENT),
                                     true))));
   }
 

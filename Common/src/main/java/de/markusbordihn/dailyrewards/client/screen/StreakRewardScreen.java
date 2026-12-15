@@ -27,9 +27,9 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 
 public class StreakRewardScreen extends RewardScreen {
@@ -127,8 +127,8 @@ public class StreakRewardScreen extends RewardScreen {
     }
 
     int start = this.getPageStart();
-    this.previousPageButton.visible = start > 0;
-    this.nextPageButton.visible = start + PAGE_SIZE < this.track.days().size();
+    this.previousPageButton.setVisible(start > 0);
+    this.nextPageButton.setVisible(start + PAGE_SIZE < this.track.days().size());
   }
 
   private void showPage(int offset) {
@@ -181,7 +181,7 @@ public class StreakRewardScreen extends RewardScreen {
   @Override
   protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos,
@@ -224,7 +224,7 @@ public class StreakRewardScreen extends RewardScreen {
               && days.get(start + slot + 1).state().isPast();
       int width = Math.min(GuiSprites.PATH_WIDTH, lastX - x);
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           x,
           pathY,
@@ -251,7 +251,7 @@ public class StreakRewardScreen extends RewardScreen {
               default -> GuiSprites.MILESTONE_FUTURE;
             };
         guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             GuiSprites.WIDGETS,
             x,
             y + bob,
@@ -271,7 +271,7 @@ public class StreakRewardScreen extends RewardScreen {
               default -> GuiSprites.NODE_FUTURE;
             };
         guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             GuiSprites.WIDGETS,
             x,
             y + bob,
@@ -297,7 +297,7 @@ public class StreakRewardScreen extends RewardScreen {
     int barX = this.leftPos + (WIDTH - GuiSprites.BAR_WIDTH) / 2;
     int barY = this.topPos + BAR_Y;
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.WIDGETS,
         barX,
         barY,
@@ -313,7 +313,7 @@ public class StreakRewardScreen extends RewardScreen {
             GuiSprites.BAR_FILL_WIDTH, this.track.progress() * GuiSprites.BAR_FILL_WIDTH / length);
     if (fill > 0) {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           barX + 1,
           barY + 1,
@@ -357,15 +357,14 @@ public class StreakRewardScreen extends RewardScreen {
   }
 
   @Override
-  public void extractRenderState(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+    super.extractRenderState(guiGraphics);
     this.renderPageChevron(guiGraphics, this.previousPageButton, false);
     this.renderPageChevron(guiGraphics, this.nextPageButton, true);
   }
 
   private void renderPageChevron(GuiGraphicsExtractor guiGraphics, Button button, boolean forward) {
-    if (button == null || !button.visible) {
+    if (button == null || !button.isVisible()) {
       return;
     }
 
@@ -374,6 +373,6 @@ public class StreakRewardScreen extends RewardScreen {
         button.getX() + (PAGE_BUTTON_WIDTH - GuiSprites.PAGE_CHEVRON_WIDTH) / 2,
         button.getY() + (PAGE_BUTTON_HEIGHT - GuiSprites.PAGE_CHEVRON_HEIGHT) / 2,
         forward,
-        button.isHoveredOrFocused());
+        button.isHighlighted());
   }
 }

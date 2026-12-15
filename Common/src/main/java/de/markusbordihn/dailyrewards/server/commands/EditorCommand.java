@@ -19,14 +19,15 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackEditorService;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 
 public class EditorCommand extends Command {
 
@@ -34,16 +35,16 @@ public class EditorCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("editor")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .executes(context -> open(context.getSource(), null))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         open(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT))));
+                            StringArgument.getString(context, TRACK_ARGUMENT))));
   }
 
   public static int open(CommandSourceStack context, String trackId)

@@ -19,14 +19,15 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import java.io.IOException;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 
 public class TrackCommand extends Command {
@@ -35,71 +36,71 @@ public class TrackCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> registerEnable() {
     return Commands.literal("enable")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         setEnabled(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT),
+                            StringArgument.getString(context, TRACK_ARGUMENT),
                             true)));
   }
 
   public static ArgumentBuilder<CommandSourceStack, ?> registerDisable() {
     return Commands.literal("disable")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         setEnabled(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT),
+                            StringArgument.getString(context, TRACK_ARGUMENT),
                             false)));
   }
 
   public static ArgumentBuilder<CommandSourceStack, ?> registerRemove() {
     return Commands.literal("remove")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         removeTrack(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT))));
+                            StringArgument.getString(context, TRACK_ARGUMENT))));
   }
 
   public static ArgumentBuilder<CommandSourceStack, ?> registerImport() {
     return Commands.literal("import")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .executes(context -> importTracks(context.getSource(), null))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         importTracks(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT))));
+                            StringArgument.getString(context, TRACK_ARGUMENT))));
   }
 
   public static ArgumentBuilder<CommandSourceStack, ?> registerExport() {
     return Commands.literal("export")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .executes(context -> exportTracks(context.getSource(), null))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         exportTracks(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT))));
+                            StringArgument.getString(context, TRACK_ARGUMENT))));
   }
 
   public static int setEnabled(CommandSourceStack context, String trackId, boolean enabled) {

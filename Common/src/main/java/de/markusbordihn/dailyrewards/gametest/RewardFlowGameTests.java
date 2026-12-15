@@ -75,6 +75,7 @@ public class RewardFlowGameTests {
   private static final int MINECRAFT_1_21_11_DATA_VERSION = 4671;
   private static final int MINECRAFT_26_1_2_DATA_VERSION = 4790;
   private static final int MINECRAFT_26_2_DATA_VERSION = 4903;
+  private static final int MINECRAFT_26_3_DATA_VERSION = 5023;
 
   private RewardFlowGameTests() {}
 
@@ -478,6 +479,10 @@ public class RewardFlowGameTests {
 
   public static void worldDataOfMinecraft262IsUpgraded(GameTestHelper helper) {
     assertSavedWorldDataIsUpgraded(helper, "26.2", MINECRAFT_26_2_DATA_VERSION);
+  }
+
+  public static void worldDataOfMinecraft263IsUpgraded(GameTestHelper helper) {
+    assertSavedWorldDataIsUpgraded(helper, "26.3", MINECRAFT_26_3_DATA_VERSION);
   }
 
   private static void assertSavedWorldDataIsUpgraded(

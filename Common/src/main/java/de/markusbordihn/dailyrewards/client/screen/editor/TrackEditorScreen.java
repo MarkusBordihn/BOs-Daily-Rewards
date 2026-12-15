@@ -249,7 +249,7 @@ public class TrackEditorScreen extends Screen {
     this.decreaseButton.active = itemEditable && entry.count() > 1;
     this.increaseButton.active = itemEditable;
     this.rarityButton.active = itemEditable;
-    this.rarityButton.visible = entry != null;
+    this.rarityButton.setVisible(entry != null);
     if (entry != null) {
       Component rarityName = rarityName(entry.rarity());
       Component rarityLabel = Component.translatable(EDITOR_PREFIX + "rarity", rarityName);
@@ -371,23 +371,21 @@ public class TrackEditorScreen extends Screen {
   }
 
   @Override
-  public void extractBackground(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+    super.extractBackground(guiGraphics);
     this.renderPanel(guiGraphics);
     this.renderHeader(guiGraphics);
-    this.renderTrackList(guiGraphics, mouseX, mouseY);
-    this.renderDayGrid(guiGraphics, mouseX, mouseY);
-    this.renderEntries(guiGraphics, mouseX, mouseY);
+    this.renderTrackList(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
+    this.renderDayGrid(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
+    this.renderEntries(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
     this.renderInfoLine(guiGraphics);
-    this.renderInventory(guiGraphics, mouseX, mouseY);
+    this.renderInventory(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
   }
 
   @Override
-  public void extractRenderState(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
-    this.renderTooltips(guiGraphics, mouseX, mouseY);
+  public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+    super.extractRenderState(guiGraphics);
+    this.renderTooltips(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
   }
 
   private void renderPanel(GuiGraphicsExtractor guiGraphics) {

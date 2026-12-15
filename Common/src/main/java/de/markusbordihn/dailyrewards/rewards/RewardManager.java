@@ -23,12 +23,12 @@ import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.core.JoinReminderSchedule;
-import de.markusbordihn.dailyrewards.core.storage.RewardSyntax;
-import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
-import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
+import de.markusbordihn.dailyrewards.core.storage.RewardSyntax;
 import de.markusbordihn.dailyrewards.data.player.PlayerProfile;
 import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
+import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
+import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackState;
 import de.markusbordihn.dailyrewards.network.ServerNetworkHandler;
@@ -45,7 +45,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -244,7 +244,7 @@ public class RewardManager {
   }
 
   private static void runJoinActions(ServerPlayer serverPlayer) {
-    if (Commands.LEVEL_ADMINS.check(serverPlayer.permissions())) {
+    if (CommandPermissionLevels.LEVEL_ADMINS.check(serverPlayer.permissions())) {
       sendAdminNotices(serverPlayer);
     }
     int announcedRewards = checkRewards(serverPlayer);

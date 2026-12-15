@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -32,9 +31,11 @@ import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -44,9 +45,9 @@ public class AccessCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("access")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .then(Commands.literal("list").executes(AccessCommand::listPlayers))
                 .then(Commands.literal("all").executes(AccessCommand::allowAllPlayers))
@@ -64,7 +65,7 @@ public class AccessCommand extends Command {
 
   public static int listPlayers(CommandContext<CommandSourceStack> context) {
     CommandSourceStack source = context.getSource();
-    String trackId = StringArgumentType.getString(context, TRACK_ARGUMENT);
+    String trackId = StringArgument.getString(context, TRACK_ARGUMENT);
     TrackDefinition track = getTrackOrSendFailure(source, trackId);
     if (track == null) {
       return FAILURE;
@@ -92,7 +93,7 @@ public class AccessCommand extends Command {
 
   public static int allowAllPlayers(CommandContext<CommandSourceStack> context) {
     CommandSourceStack source = context.getSource();
-    String trackId = StringArgumentType.getString(context, TRACK_ARGUMENT);
+    String trackId = StringArgument.getString(context, TRACK_ARGUMENT);
     Component error =
         TrackRegistry.editTrack(source.getServer(), trackId, TrackEditor::clearPlayers);
     if (error != null) {
@@ -105,7 +106,7 @@ public class AccessCommand extends Command {
   public static int changePlayer(CommandContext<CommandSourceStack> context, boolean add)
       throws CommandSyntaxException {
     CommandSourceStack source = context.getSource();
-    String trackId = StringArgumentType.getString(context, TRACK_ARGUMENT);
+    String trackId = StringArgument.getString(context, TRACK_ARGUMENT);
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
     String playerName = serverPlayer.getGameProfile().name();
     String uuid = serverPlayer.getUUID().toString();

@@ -22,6 +22,7 @@ package de.markusbordihn.dailyrewards.server.commands;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
@@ -32,7 +33,7 @@ public class ConfigCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("config")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(
             Commands.literal("reload")
                 .executes(context -> ReloadCommand.reload(context.getSource())))

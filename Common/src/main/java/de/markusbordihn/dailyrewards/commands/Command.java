@@ -30,9 +30,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.permissions.Permission;
 import net.minecraft.server.permissions.PermissionLevel;
@@ -52,16 +53,19 @@ public class Command {
   protected static final Logger log = LogManager.getLogger(Constants.LOG_NAME);
 
   public static final SuggestionProvider<CommandSourceStack> TRACK_SUGGESTIONS =
-      (context, builder) -> SharedSuggestionProvider.suggest(TrackRegistry.getTrackIds(), builder);
+      SuggestionProviders.serverOnly(
+          (server, context, builder) ->
+              SuggestionContext.suggest(TrackRegistry.getTrackIds(), builder));
 
   public static final SuggestionProvider<CommandSourceStack> MONTH_SUGGESTIONS =
-      (context, builder) -> {
-        List<String> months = new ArrayList<>();
-        for (Month month : Month.values()) {
-          months.add(month.name().toLowerCase(Locale.ROOT));
-        }
-        return SharedSuggestionProvider.suggest(months, builder);
-      };
+      SuggestionProviders.serverOnly(
+          (server, context, builder) -> {
+            List<String> months = new ArrayList<>();
+            for (Month month : Month.values()) {
+              months.add(month.name().toLowerCase(Locale.ROOT));
+            }
+            return SuggestionContext.suggest(months, builder);
+          });
 
   protected Command() {}
 
@@ -97,11 +101,13 @@ public class Command {
   }
 
   public static boolean canUseGameMasterCommands(CommandSourceStack source) {
-    return Commands.LEVEL_GAMEMASTERS.check(source.permissions());
+    return CommandPermissionLevels.LEVEL_GAMEMASTERS.check(source.permissions());
   }
 
-  public static boolean canUseAdminCommands(CommandSourceStack source) {
-    return Commands.LEVEL_ADMINS.check(source.permissions());
+  public static int sendPlayerCommandDisabledFailure(CommandSourceStack context) {
+    return sendFailureMessage(
+        context,
+        Messages.translate("command_disabled", "The reward command is disabled on this server."));
   }
 
   public static boolean hasPermissionLevel(PermissionSet permissions, int permissionLevel) {

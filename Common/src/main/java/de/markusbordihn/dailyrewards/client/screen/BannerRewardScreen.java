@@ -30,9 +30,9 @@ import java.time.LocalDate;
 import java.time.format.TextStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -172,8 +172,8 @@ public class BannerRewardScreen extends RewardScreen {
     }
 
     int start = this.getPageStart();
-    this.previousPageButton.visible = start > 0;
-    this.nextPageButton.visible = start + PAGE_SIZE < this.track.days().size();
+    this.previousPageButton.setVisible(start > 0);
+    this.nextPageButton.setVisible(start + PAGE_SIZE < this.track.days().size());
   }
 
   private void showPage(int offset) {
@@ -237,7 +237,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitPanel(GuiGraphicsExtractor guiGraphics, int y, int v, int height) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos + y,
@@ -288,7 +288,7 @@ public class BannerRewardScreen extends RewardScreen {
 
   private void blitTile(GuiGraphicsExtractor guiGraphics, int x, int y, int u, int v) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         x,
         y,
@@ -354,15 +354,14 @@ public class BannerRewardScreen extends RewardScreen {
   }
 
   @Override
-  public void extractRenderState(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+    super.extractRenderState(guiGraphics);
     this.renderPageChevron(guiGraphics, this.previousPageButton, false);
     this.renderPageChevron(guiGraphics, this.nextPageButton, true);
   }
 
   private void renderPageChevron(GuiGraphicsExtractor guiGraphics, Button button, boolean forward) {
-    if (button == null || !button.visible) {
+    if (button == null || !button.isVisible()) {
       return;
     }
 
@@ -371,6 +370,6 @@ public class BannerRewardScreen extends RewardScreen {
         button.getX() + (PAGE_BUTTON_WIDTH - GuiSprites.PAGE_CHEVRON_WIDTH) / 2,
         button.getY() + (PAGE_BUTTON_HEIGHT - GuiSprites.PAGE_CHEVRON_HEIGHT) / 2,
         forward,
-        button.isHoveredOrFocused());
+        button.isHighlighted());
   }
 }

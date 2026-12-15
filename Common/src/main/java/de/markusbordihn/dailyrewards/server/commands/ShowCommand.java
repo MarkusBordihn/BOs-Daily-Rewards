@@ -19,16 +19,17 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import java.util.Collection;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.server.level.ServerPlayer;
 
 public class ShowCommand extends Command {
@@ -37,18 +38,18 @@ public class ShowCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("show")
-        .requires(Command::canUseGameMasterCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
         .then(
             Commands.argument(PLAYER_ARGUMENT, EntityArgument.players())
                 .executes(context -> show(context, null))
                 .then(
-                    Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                    Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                         .suggests(TRACK_SUGGESTIONS)
                         .executes(
                             context ->
                                 show(
                                     context,
-                                    StringArgumentType.getString(context, TRACK_ARGUMENT)))));
+                                    StringArgument.getString(context, TRACK_ARGUMENT)))));
   }
 
   public static int show(CommandContext<CommandSourceStack> context, String trackId)

@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 
@@ -167,7 +167,7 @@ public class AdventRewardScreen extends RewardScreen {
   protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos,
@@ -178,7 +178,7 @@ public class AdventRewardScreen extends RewardScreen {
         256,
         256);
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos + footerTop,
@@ -254,7 +254,7 @@ public class AdventRewardScreen extends RewardScreen {
   private static void renderDoorSprite(
       GuiGraphicsExtractor guiGraphics, int x, int y, int spriteX) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.WIDGETS,
         x,
         y,
@@ -320,7 +320,7 @@ public class AdventRewardScreen extends RewardScreen {
     }
 
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.WIDGETS,
         x + 2,
         y + 18,

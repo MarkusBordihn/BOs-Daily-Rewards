@@ -26,6 +26,7 @@ import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import de.markusbordihn.dailyrewards.rewards.TrackRegistry;
 import java.util.List;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
@@ -35,7 +36,7 @@ public class ReloadCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("reload")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .executes(context -> reload(context.getSource()));
   }
 

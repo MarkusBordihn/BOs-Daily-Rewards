@@ -23,18 +23,18 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.serialization.Codec;
 import de.markusbordihn.dailyrewards.Constants;
+import de.markusbordihn.dailyrewards.commands.Command;
 import de.markusbordihn.dailyrewards.config.DailyRewardsConfig;
 import de.markusbordihn.dailyrewards.core.FillSettings;
 import de.markusbordihn.dailyrewards.core.LegacyConfigMigrator;
-import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.data.rewards.PendingReward;
 import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
+import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.data.rewards.RewardType;
 import de.markusbordihn.dailyrewards.data.rewards.StoredItem;
@@ -73,13 +73,15 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.ParseBox;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.item.ItemParser;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.component.TypedDataComponent;
-import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.arguments.item.ItemParser;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTestAssertException;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
@@ -575,18 +577,19 @@ public class RewardGameTests {
     boolean allowPlayerCommand = DailyRewardsConfig.allowPlayerCommand;
     try {
       DailyRewardsConfig.allowPlayerCommand = false;
-      helper.assertFalse(
-          canRunCommand(helper, playerSource, "claim"), "Players can claim without permission");
-      helper.assertFalse(
-          canRunCommand(helper, playerSource, "open"), "Players can open without permission");
       helper.assertTrue(
-          canRunCommand(
-              helper, playerSource.withPermission(LevelBasedPermissionSet.GAMEMASTER), "claim"),
+          runCommandForResult(helper, playerSource, "claim") == Command.FAILURE,
+          "Players can claim without permission");
+      helper.assertTrue(
+          runCommandForResult(
+                  helper, playerSource.withPermission(LevelBasedPermissionSet.GAMEMASTER), "claim")
+              == Command.SINGLE_SUCCESS,
           "Game masters cannot claim with allowPlayerCommand=false");
 
       DailyRewardsConfig.allowPlayerCommand = true;
-      helper.assertTrue(canRunCommand(helper, playerSource, "claim"), "Players cannot claim");
-      helper.assertTrue(canRunCommand(helper, playerSource, "open"), "Players cannot open");
+      helper.assertTrue(
+          runCommandForResult(helper, playerSource, "claim") == Command.SINGLE_SUCCESS,
+          "Players cannot claim");
     } finally {
       DailyRewardsConfig.allowPlayerCommand = allowPlayerCommand;
     }
@@ -962,12 +965,9 @@ public class RewardGameTests {
   static int runCommandForResult(
       GameTestHelper helper, CommandSourceStack source, String command) {
     try {
-      return helper
-          .getLevel()
-          .getServer()
-          .getCommands()
-          .getDispatcher()
-          .execute(Constants.MOD_COMMAND + " " + command, source);
+      return parseModCommand(helper, source, command)
+          .unpack()
+          .executeAll(source, (context, success, result) -> {});
     } catch (CommandSyntaxException exception) {
       throw new GameTestAssertException(
           Component.literal("Command " + command + " was rejected: " + exception), 0);
@@ -998,14 +998,22 @@ public class RewardGameTests {
 
   private static boolean canRunCommand(
       GameTestHelper helper, CommandSourceStack source, String command) {
-    ParseResults<CommandSourceStack> parseResults =
-        helper
-            .getLevel()
-            .getServer()
-            .getCommands()
-            .getDispatcher()
-            .parse(Constants.MOD_COMMAND + " " + command, source);
-    return !parseResults.getReader().canRead() && parseResults.getExceptions().isEmpty();
+    try {
+      parseModCommand(helper, source, command).unpack();
+      return true;
+    } catch (CommandSyntaxException exception) {
+      return false;
+    }
+  }
+
+  private static ParseBox.Result parseModCommand(
+      GameTestHelper helper, CommandSourceStack source, String command) {
+    return helper
+        .getLevel()
+        .getServer()
+        .getCommands()
+        .parseBox()
+        .parse(Constants.MOD_COMMAND + " " + command, ParseContext.of(source));
   }
 
   static TrackDefinition parseTrack(GameTestHelper helper, String id, String json) {

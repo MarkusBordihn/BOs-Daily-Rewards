@@ -67,8 +67,7 @@ public class DailyRewardsClient implements ClientModInitializer {
                         () -> containerScreen.topPos));
             ScreenEvents.beforeExtract(screen)
                 .register(
-                    (renderedScreen, guiGraphics, mouseX, mouseY, partialTick) ->
-                        InventoryButton.updateAll(renderedScreen));
+                    (renderedScreen, guiGraphics) -> InventoryButton.updateAll(renderedScreen));
           }
         });
   }

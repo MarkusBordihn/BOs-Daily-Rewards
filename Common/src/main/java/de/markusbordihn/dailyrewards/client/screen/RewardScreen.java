@@ -44,13 +44,14 @@ import java.util.stream.IntStream;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
@@ -61,6 +62,7 @@ public abstract class RewardScreen extends Screen {
 
   protected static final int TEXT_COLOR = Constants.FONT_COLOR_DARK_GRAY;
   private static final int MAX_OLDER_REWARDS_TOOLTIP = 8;
+  private static final float UI_SOUND_VOLUME = 0.25F;
   protected static final int TEXT_LIGHT = Constants.FONT_COLOR_WHITE;
   protected static final int TEXT_GOLD = 0xFFFFD24A;
   private static final int TAB_SPACING = 30;
@@ -248,7 +250,7 @@ public abstract class RewardScreen extends Screen {
       this.claimAllButton.setX(this.footerRight() - claimWidth);
     }
     if (this.styleButton != null) {
-      this.styleButton.visible = this.data.isAllowSwitch();
+      this.styleButton.setVisible(this.data.isAllowSwitch());
       if (this.claimAllButton != null) {
         this.styleButton.setX(this.claimAllButton.getX() - 24);
       }
@@ -260,7 +262,7 @@ public abstract class RewardScreen extends Screen {
                   Component.translatable(Constants.TEXT_PREFIX + "style." + nextStyle.id()))));
     }
     if (this.editorButton != null) {
-      this.editorButton.visible = this.canOpenEditor();
+      this.editorButton.setVisible(this.canOpenEditor());
     }
   }
 
@@ -288,7 +290,7 @@ public abstract class RewardScreen extends Screen {
   private boolean canOpenEditor() {
     Minecraft minecraft = Minecraft.getInstance();
     return minecraft.player != null
-        && Commands.LEVEL_ADMINS.check(minecraft.player.permissions())
+        && CommandPermissionLevels.LEVEL_ADMINS.check(minecraft.player.permissions())
         && ClientNetworkHandler.canOpenTrackEditor();
   }
 
@@ -312,34 +314,32 @@ public abstract class RewardScreen extends Screen {
   }
 
   @Override
-  public void extractBackground(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractBackground(guiGraphics, mouseX, mouseY, partialTick);
+  public void extractBackground(GuiGraphicsExtractor guiGraphics) {
+    super.extractBackground(guiGraphics);
     this.renderTabs(guiGraphics, false);
     this.renderHeaderBanner(guiGraphics);
     this.renderPanel(guiGraphics);
     this.renderTabs(guiGraphics, true);
     this.renderTitle(guiGraphics);
-    this.renderDays(guiGraphics, mouseX, mouseY, partialTick);
+    this.renderDays(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY(), guiGraphics.partialTicks());
     this.renderTimer(guiGraphics);
   }
 
   @Override
-  public void extractRenderState(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
-    if (this.styleButton != null && this.styleButton.visible) {
+  public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+    super.extractRenderState(guiGraphics);
+    if (this.styleButton != null && this.styleButton.isVisible()) {
       GuiSprites.switchIcon(
           guiGraphics, this.styleButton.getX() + 2, this.styleButton.getY() + 2);
     }
-    if (this.editorButton != null && this.editorButton.visible) {
+    if (this.editorButton != null && this.editorButton.isVisible()) {
       GuiSprites.icon(
           guiGraphics,
           this.editorButton.getX() + 2,
           this.editorButton.getY() + 2,
           GuiSprites.ICON_CHEST);
     }
-    this.renderTooltips(guiGraphics, mouseX, mouseY);
+    this.renderTooltips(guiGraphics, guiGraphics.mouseX(), guiGraphics.mouseY());
   }
 
   private void renderHeaderBanner(GuiGraphicsExtractor guiGraphics) {
@@ -449,7 +449,7 @@ public abstract class RewardScreen extends Screen {
   private void renderTab(GuiGraphicsExtractor guiGraphics, Track tabTrack, int x, boolean active) {
     if (active) {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           x,
           this.tabBaseY() - 25,
@@ -461,7 +461,7 @@ public abstract class RewardScreen extends Screen {
           256);
     } else {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           x,
           this.tabBaseY() - 24,
@@ -478,7 +478,7 @@ public abstract class RewardScreen extends Screen {
     }
     if (tabTrack.countClaimable() > 0) {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           x + 19,
           this.tabBaseY() - 27,
@@ -521,7 +521,7 @@ public abstract class RewardScreen extends Screen {
 
   private int getTimerMaxWidth() {
     int right;
-    if (this.styleButton != null && this.styleButton.visible) {
+    if (this.styleButton != null && this.styleButton.isVisible()) {
       right = this.styleButton.getX();
     } else if (this.claimAllButton != null) {
       right = this.claimAllButton.getX();
@@ -799,7 +799,7 @@ public abstract class RewardScreen extends Screen {
   protected void renderSparkle(GuiGraphicsExtractor guiGraphics, int x, int y, int phase) {
     boolean frameA = ((this.ticks + phase) / 8) % 2 == 0;
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.WIDGETS,
         x,
         y,
@@ -820,7 +820,7 @@ public abstract class RewardScreen extends Screen {
       int v,
       int width,
       int height) {
-    guiGraphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, u, v, width, height, 256, 256);
+    guiGraphics.blit(GuiPipeline.TEXTURED, texture, x, y, u, v, width, height, 256, 256);
   }
 
   public static String monthName(int month) {
@@ -859,7 +859,11 @@ public abstract class RewardScreen extends Screen {
       if (day != null && day.state() == DayState.CLAIMABLE) {
         Minecraft.getInstance()
             .getSoundManager()
-            .play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F));
+            .play(
+                SimpleSoundInstance.forUI(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.AMETHYST_BLOCK_CHIME),
+                    1.2F,
+                    UI_SOUND_VOLUME));
         ClientNetworkHandler.claimDay(this.track.id(), day.index());
         return true;
       }

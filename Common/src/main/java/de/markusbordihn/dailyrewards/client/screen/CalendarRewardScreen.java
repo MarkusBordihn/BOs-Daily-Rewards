@@ -26,7 +26,7 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 
 public class CalendarRewardScreen extends RewardScreen {
 
@@ -67,7 +67,7 @@ public class CalendarRewardScreen extends RewardScreen {
   protected void renderPanel(GuiGraphicsExtractor guiGraphics) {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos,
@@ -78,7 +78,7 @@ public class CalendarRewardScreen extends RewardScreen {
         256,
         256);
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         this.panelTexture,
         this.leftPos,
         this.topPos + footerTop,
@@ -132,7 +132,7 @@ public class CalendarRewardScreen extends RewardScreen {
             default -> GuiSprites.CELL_NORMAL;
           };
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           x,
           y,
@@ -147,7 +147,7 @@ public class CalendarRewardScreen extends RewardScreen {
       GuiSprites.number(guiGraphics, x + 3, y + 3, day.index() + 1, false);
       if (day.hasMilestone()) {
         guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             GuiSprites.WIDGETS,
             x + GuiSprites.CELL_WIDTH - 12,
             y + 2,

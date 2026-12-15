@@ -25,7 +25,7 @@ import de.markusbordihn.dailyrewards.gametest.RewardGameTests;
 import de.markusbordihn.dailyrewards.gametest.RewardOptionGameTests;
 import de.markusbordihn.dailyrewards.gametest.RewardScenarioGameTests;
 import java.util.function.Consumer;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -34,7 +34,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 public final class ModGameTests {
 
   private static final DeferredRegister<Consumer<GameTestHelper>> TEST_FUNCTIONS =
-      DeferredRegister.create(BuiltInRegistries.TEST_FUNCTION, Constants.MOD_ID);
+      DeferredRegister.create(Registries.TEST_FUNCTION, Constants.MOD_ID);
 
   static {
     register("smoke_test_mod_is_loaded", SmokeTest::modIsLoaded);
@@ -128,6 +128,9 @@ public final class ModGameTests {
     register(
         "reward_tests_world_data_of_minecraft262_is_upgraded",
         RewardFlowGameTests::worldDataOfMinecraft262IsUpgraded);
+    register(
+        "reward_tests_world_data_of_minecraft263_is_upgraded",
+        RewardFlowGameTests::worldDataOfMinecraft263IsUpgraded);
     register(
         "reward_tests_export_import_round_trip_keeps_track",
         RewardFlowGameTests::exportImportRoundTripKeepsTrack);

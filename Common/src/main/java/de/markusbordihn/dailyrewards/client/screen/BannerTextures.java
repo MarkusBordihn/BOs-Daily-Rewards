@@ -22,7 +22,7 @@ package de.markusbordihn.dailyrewards.client.screen;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public class BannerTextures {
@@ -55,7 +55,7 @@ public class BannerTextures {
       regionWidth = Math.round(ASPECT_HEIGHT * targetAspect);
     }
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         texture,
         x,
         y,

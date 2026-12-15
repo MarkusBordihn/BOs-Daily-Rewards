@@ -34,12 +34,14 @@ public class ClaimCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("claim")
-        .requires(Command::canUsePlayerCommands)
         .executes(context -> OpenCommand.open(context.getSource(), null))
         .then(Commands.literal("all").executes(context -> claimAll(context.getSource())));
   }
 
   public static int claimAll(CommandSourceStack context) throws CommandSyntaxException {
+    if (!canUsePlayerCommands(context)) {
+      return sendPlayerCommandDisabledFailure(context);
+    }
     ServerPlayer serverPlayer = context.getPlayerOrException();
     int claimed = RewardManager.claimAll(serverPlayer, null, true);
     if (claimed <= 0) {

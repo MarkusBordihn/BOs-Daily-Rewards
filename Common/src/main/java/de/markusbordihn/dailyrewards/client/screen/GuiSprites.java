@@ -22,7 +22,7 @@ package de.markusbordihn.dailyrewards.client.screen;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 
 public class GuiSprites {
@@ -146,12 +146,12 @@ public class GuiSprites {
 
   public static void icon(GuiGraphicsExtractor guiGraphics, int x, int y, int iconX) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED, WIDGETS, x, y, iconX, ICON_Y, ICON_SIZE, ICON_SIZE, 256, 256);
+        GuiPipeline.TEXTURED, WIDGETS, x, y, iconX, ICON_Y, ICON_SIZE, ICON_SIZE, 256, 256);
   }
 
   public static void switchIcon(GuiGraphicsExtractor guiGraphics, int x, int y) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         WIDGETS,
         x,
         y,
@@ -172,7 +172,7 @@ public class GuiSprites {
       chevronX = hovered ? PAGE_CHEVRON_LEFT_HOVERED : PAGE_CHEVRON_LEFT;
     }
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         WIDGETS,
         x,
         y,
@@ -186,7 +186,7 @@ public class GuiSprites {
 
   public static void classicMarker(GuiGraphicsExtractor guiGraphics, int x, int y, int markerX) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         WIDGETS,
         x,
         y,
@@ -205,7 +205,7 @@ public class GuiSprites {
     }
 
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         WIDGETS,
         x,
         y,
@@ -224,7 +224,7 @@ public class GuiSprites {
     }
 
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         WIDGETS,
         x,
         y,
@@ -243,7 +243,7 @@ public class GuiSprites {
     for (char character : text.toCharArray()) {
       int digit = character - '0';
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           WIDGETS,
           cursor,
           y,
@@ -268,7 +268,7 @@ public class GuiSprites {
     for (char character : text.toCharArray()) {
       int digit = character - '0';
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           WIDGETS,
           cursor,
           y,

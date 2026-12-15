@@ -19,14 +19,13 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.markusbordihn.dailyrewards.commands.Command;
-import de.markusbordihn.dailyrewards.rewards.Messages;
 import de.markusbordihn.dailyrewards.rewards.RewardManager;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.server.level.ServerPlayer;
 
 public class OpenCommand extends Command {
@@ -35,22 +34,19 @@ public class OpenCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("open")
-        .requires(Command::canUsePlayerCommands)
         .then(
-            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                 .suggests(TRACK_SUGGESTIONS)
                 .executes(
                     context ->
                         open(
                             context.getSource(),
-                            StringArgumentType.getString(context, TRACK_ARGUMENT))));
+                            StringArgument.getString(context, TRACK_ARGUMENT))));
   }
 
   public static int open(CommandSourceStack context, String trackId) throws CommandSyntaxException {
     if (!canUsePlayerCommands(context)) {
-      return sendFailureMessage(
-          context,
-          Messages.translate("command_disabled", "The reward command is disabled on this server."));
+      return sendPlayerCommandDisabledFailure(context);
     }
     ServerPlayer serverPlayer = context.getPlayerOrException();
     if (trackId != null && getTrackOrSendFailure(context, trackId) == null) {

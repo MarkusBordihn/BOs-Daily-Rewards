@@ -175,6 +175,11 @@ public class RewardTests {
   }
 
   @GameTest(structure = "daily_rewards:gametest.3x3x3")
+  public void worldDataOfMinecraft263IsUpgraded(GameTestHelper helper) {
+    RewardFlowGameTests.worldDataOfMinecraft263IsUpgraded(helper);
+  }
+
+  @GameTest(structure = "daily_rewards:gametest.3x3x3")
   public void exportImportRoundTripKeepsTrack(GameTestHelper helper) {
     RewardFlowGameTests.exportImportRoundTripKeepsTrack(helper);
   }

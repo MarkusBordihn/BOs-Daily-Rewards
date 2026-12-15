@@ -28,9 +28,9 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.toasts.Toast;
 import net.minecraft.client.gui.components.toasts.ToastManager;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -102,7 +102,7 @@ public class RewardToast implements Toast {
   public void extractRenderState(
       GuiGraphicsExtractor guiGraphics, Font font, long timeSinceLastVisible) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.WIDGETS,
         0,
         0,
@@ -123,7 +123,7 @@ public class RewardToast implements Toast {
     }
     if ((timeSinceLastVisible / 400L) % 2L == 0L) {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.WIDGETS,
           20,
           5,

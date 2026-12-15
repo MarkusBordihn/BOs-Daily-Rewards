@@ -30,7 +30,7 @@ public class ScreenInput {
   public static void playClick() {
     Minecraft.getInstance()
         .getSoundManager()
-        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
   }
 
   public static boolean isInside(

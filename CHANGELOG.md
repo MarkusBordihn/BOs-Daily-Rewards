@@ -1,4 +1,4 @@
-# Changelog for Daily Rewards (26.3)
+# Changelog for Daily Rewards (26.4)
 
 ## Note
 
@@ -16,6 +16,7 @@ the [GitHub History][history] instead.
 - Changed finished `once` tracks to stay open until the next day instead of switching the tab.
 - Changed the screen style "Advent calendar" to "Door calendar" without snow, the id stays `advent`. Add `"theme": "christmas"` to existing `advent` tracks to keep the snow.
 - Changed the classic screen textures, resource packs for it need an update.
+- Changed `claim` and `open` to show for all players, `allowPlayerCommand=false` refuses them.
 - Removed `lock_day`, existing entries are read as `skip_day`.
 - Added track themes, resource packs can give each track its own background.
 - Added `new_players_only` for tracks that only first-time players get.
@@ -28,7 +29,7 @@ the [GitHub History][history] instead.
 
 ### 6.0.0
 
-⚠️ Complete rewrite for Fabric, Forge and NeoForge 26.3. Configs and player progress of 5.x
+⚠️ Complete rewrite for Fabric, Forge and NeoForge 26.4. Configs and player progress of 5.x
 are migrated automatically (see "Updating from 5.x" in the wiki), please make a backup anyway.
 
 - Fixed #16, #18, #43 and #44 by reporting invalid config values instead of replacing them.

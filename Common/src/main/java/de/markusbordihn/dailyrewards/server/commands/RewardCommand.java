@@ -19,8 +19,6 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -41,9 +39,12 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
@@ -56,7 +57,7 @@ public class RewardCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register(String name, String defaultTrack) {
     LiteralArgumentBuilder<CommandSourceStack> command =
-        Commands.literal(name).requires(Command::canUseGameMasterCommands);
+        Commands.literal(name).requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS));
     for (Action action : Action.values()) {
       command.then(
           Commands.literal(action.id)
@@ -64,14 +65,14 @@ public class RewardCommand extends Command {
                   Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
                       .executes(context -> reward(context, action, defaultTrack))
                       .then(
-                          Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                          Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                               .suggests(TRACK_SUGGESTIONS)
                               .executes(
                                   context ->
                                       reward(
                                           context,
                                           action,
-                                          StringArgumentType.getString(
+                                          StringArgument.getString(
                                               context, TRACK_ARGUMENT))))));
     }
     command.then(
@@ -79,12 +80,12 @@ public class RewardCommand extends Command {
             .then(
                 Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
                     .then(
-                        Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                        Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                             .suggests(TRACK_SUGGESTIONS)
                             .then(
                                 Commands.argument(
                                         DAYS_ARGUMENT,
-                                        IntegerArgumentType.integer(0, TrackDefinition.MAX_DAYS))
+                                        IntegerArgument.integer(0, TrackDefinition.MAX_DAYS))
                                     .executes(RewardCommand::setDays)))));
     return command;
   }
@@ -164,7 +165,7 @@ public class RewardCommand extends Command {
                           + "] ")
                   .withStyle(ChatFormatting.GOLD);
           for (Component name :
-              RewardItems.describe(pendingReward.entries(), source.registryAccess())) {
+              RewardItems.describe(pendingReward.entries(), source.getServer().registryAccess())) {
             line.append(name).append(" ");
           }
           sendInfoMessage(source, line);
@@ -198,13 +199,13 @@ public class RewardCommand extends Command {
       throws CommandSyntaxException {
     CommandSourceStack source = context.getSource();
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
-    int days = IntegerArgumentType.getInteger(context, DAYS_ARGUMENT);
+    int days = IntegerArgument.getInteger(context, DAYS_ARGUMENT);
     if (!RewardManager.isRunning()) {
       return sendFailureMessage(source, "Daily Rewards is not running.");
     }
 
     TrackDefinition track =
-        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+        getTrackOrSendFailure(source, StringArgument.getString(context, TRACK_ARGUMENT));
     if (track == null) {
       return FAILURE;
     }

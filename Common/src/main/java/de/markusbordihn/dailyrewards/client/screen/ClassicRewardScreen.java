@@ -33,8 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
@@ -196,7 +196,7 @@ public class ClassicRewardScreen extends RewardScreen {
     this.renderSideTabs(guiGraphics, false);
 
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.VANILLA_CHEST,
         this.leftPos,
         this.topPos + TITLE_BAR_OVERLAP,
@@ -208,7 +208,7 @@ public class ClassicRewardScreen extends RewardScreen {
         256);
     for (int y = 25; y < HEIGHT - 7; y += 8) {
       guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           GuiSprites.VANILLA_CHEST,
           this.leftPos,
           this.topPos + y,
@@ -220,7 +220,7 @@ public class ClassicRewardScreen extends RewardScreen {
           256);
     }
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.VANILLA_CHEST,
         this.leftPos,
         this.topPos + HEIGHT - 7,
@@ -277,7 +277,7 @@ public class ClassicRewardScreen extends RewardScreen {
   private static void blitClassic(
       GuiGraphicsExtractor guiGraphics, int x, int y, int v, int width, int height) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.CLASSIC,
         x,
         y,
@@ -292,7 +292,7 @@ public class ClassicRewardScreen extends RewardScreen {
   private static void blitIcon(
       GuiGraphicsExtractor guiGraphics, int x, int y, int u, int width, int height) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.CLASSIC_ICONS,
         x,
         y,
@@ -322,7 +322,7 @@ public class ClassicRewardScreen extends RewardScreen {
       int x = this.sideTabX();
       int y = this.sideTabY(index);
       guiGraphics.blitSprite(
-          RenderPipelines.GUI_TEXTURED,
+          GuiPipeline.TEXTURED,
           sideTabSprite(index, views.size(), selected),
           x,
           y,
@@ -451,7 +451,7 @@ public class ClassicRewardScreen extends RewardScreen {
 
   private void renderClassicSlot(GuiGraphicsExtractor guiGraphics, Day day, int x, int y) {
     guiGraphics.blit(
-        RenderPipelines.GUI_TEXTURED,
+        GuiPipeline.TEXTURED,
         GuiSprites.VANILLA_CHEST,
         x - 1,
         y - 1,
@@ -565,13 +565,12 @@ public class ClassicRewardScreen extends RewardScreen {
   }
 
   @Override
-  public void extractRenderState(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
-    super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick);
-    ClassicView tabView = this.getSideTabAt(mouseX, mouseY);
+  public void extractRenderState(GuiGraphicsExtractor guiGraphics) {
+    super.extractRenderState(guiGraphics);
+    ClassicView tabView = this.getSideTabAt(guiGraphics.mouseX(), guiGraphics.mouseY());
     if (tabView != null) {
       guiGraphics.setTooltipForNextFrame(
-          this.font, this.getSideTabTooltip(tabView), mouseX, mouseY);
+          this.font, this.getSideTabTooltip(tabView), guiGraphics.mouseX(), guiGraphics.mouseY());
     }
   }
 

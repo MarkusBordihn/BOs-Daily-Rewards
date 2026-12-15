@@ -88,8 +88,7 @@ public class InventoryButton extends Button {
   }
 
   @Override
-  protected void extractContents(
-      GuiGraphicsExtractor guiGraphics, int mouseX, int mouseY, float partialTick) {
+  protected void extractContents(GuiGraphicsExtractor guiGraphics) {
     this.extractDefaultSprite(guiGraphics);
     GuiSprites.icon(
         guiGraphics, this.getX() + ICON_INSET, this.getY() + ICON_INSET, GuiSprites.ICON_GIFT);

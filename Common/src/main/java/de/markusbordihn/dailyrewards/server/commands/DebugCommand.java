@@ -19,8 +19,6 @@
 
 package de.markusbordihn.dailyrewards.server.commands;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -39,9 +37,12 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -60,7 +61,7 @@ public class DebugCommand extends Command {
 
   public static ArgumentBuilder<CommandSourceStack, ?> register() {
     return Commands.literal("debug")
-        .requires(Command::canUseAdminCommands)
+        .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
         .then(registerTime())
         .then(
             Commands.literal("join")
@@ -74,31 +75,31 @@ public class DebugCommand extends Command {
                         .then(
                             Commands.argument(
                                     MINUTES_ARGUMENT,
-                                    IntegerArgumentType.integer(0, MINUTES_PER_DAY))
+                                    IntegerArgument.integer(0, MINUTES_PER_DAY))
                                 .executes(DebugCommand::setOnlineMinutes))))
         .then(
             Commands.literal("played")
                 .then(
                     Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
                         .then(
-                            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                                 .suggests(TRACK_SUGGESTIONS)
                                 .then(
                                     Commands.argument(
                                             DAYS_ARGUMENT,
-                                            IntegerArgumentType.integer(0, MAX_PLAYED_DAYS))
+                                            IntegerArgument.integer(0, MAX_PLAYED_DAYS))
                                         .executes(DebugCommand::setPlayedDays)))))
         .then(
             Commands.literal("ready")
                 .then(
                     Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
                         .then(
-                            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                                 .suggests(TRACK_SUGGESTIONS)
                                 .then(
                                     Commands.argument(
                                             DAY_ARGUMENT,
-                                            IntegerArgumentType.integer(
+                                            IntegerArgument.integer(
                                                 1, TrackDefinition.MAX_DAYS))
                                         .executes(DebugCommand::makeDayReady)))))
         .then(
@@ -107,7 +108,7 @@ public class DebugCommand extends Command {
                     Commands.argument(PLAYER_ARGUMENT, EntityArgument.player())
                         .executes(DebugCommand::showRewardToast)
                         .then(
-                            Commands.argument(TRACK_ARGUMENT, StringArgumentType.word())
+                            Commands.argument(TRACK_ARGUMENT, StringArgument.word())
                                 .suggests(TRACK_SUGGESTIONS)
                                 .executes(DebugCommand::showRewardToastForTrack))));
   }
@@ -115,7 +116,7 @@ public class DebugCommand extends Command {
   private static ArgumentBuilder<CommandSourceStack, ?> registerTime() {
     RequiredArgumentBuilder<CommandSourceStack, Integer> amount =
         Commands.argument(
-            AMOUNT_ARGUMENT, IntegerArgumentType.integer(-MAX_TIME_SHIFT, MAX_TIME_SHIFT));
+            AMOUNT_ARGUMENT, IntegerArgument.integer(-MAX_TIME_SHIFT, MAX_TIME_SHIFT));
     for (ChronoUnit unit : List.of(ChronoUnit.DAYS, ChronoUnit.HOURS, ChronoUnit.MINUTES)) {
       amount.then(
           Commands.literal(unit.name().toLowerCase(Locale.ROOT))
@@ -124,7 +125,7 @@ public class DebugCommand extends Command {
                       shiftTime(
                           context.getSource(),
                           toTimeShift(
-                              IntegerArgumentType.getInteger(context, AMOUNT_ARGUMENT), unit))));
+                              IntegerArgument.getInteger(context, AMOUNT_ARGUMENT), unit))));
     }
     return Commands.literal("time")
         .executes(context -> showTime(context.getSource()))
@@ -132,12 +133,12 @@ public class DebugCommand extends Command {
         .then(
             Commands.literal("set")
                 .then(
-                    Commands.argument(DATE_ARGUMENT, StringArgumentType.word())
+                    Commands.argument(DATE_ARGUMENT, StringArgument.word())
                         .executes(
                             context ->
                                 setDate(
                                     context.getSource(),
-                                    StringArgumentType.getString(context, DATE_ARGUMENT)))))
+                                    StringArgument.getString(context, DATE_ARGUMENT)))))
         .then(
             Commands.literal("reset")
                 .executes(context -> changeTimeOffset(context.getSource(), Duration.ZERO)));
@@ -196,7 +197,7 @@ public class DebugCommand extends Command {
       throws CommandSyntaxException {
     CommandSourceStack source = context.getSource();
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
-    int minutes = IntegerArgumentType.getInteger(context, MINUTES_ARGUMENT);
+    int minutes = IntegerArgument.getInteger(context, MINUTES_ARGUMENT);
     if (!RewardManager.isRunning()) {
       return sendFailureMessage(source, "Daily Rewards is not running.");
     }
@@ -234,13 +235,13 @@ public class DebugCommand extends Command {
       throws CommandSyntaxException {
     CommandSourceStack source = context.getSource();
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
-    int days = IntegerArgumentType.getInteger(context, DAYS_ARGUMENT);
+    int days = IntegerArgument.getInteger(context, DAYS_ARGUMENT);
     if (!RewardManager.isRunning()) {
       return sendFailureMessage(source, "Daily Rewards is not running.");
     }
 
     TrackDefinition track =
-        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+        getTrackOrSendFailure(source, StringArgument.getString(context, TRACK_ARGUMENT));
     if (track == null) {
       return FAILURE;
     }
@@ -259,13 +260,13 @@ public class DebugCommand extends Command {
       throws CommandSyntaxException {
     CommandSourceStack source = context.getSource();
     ServerPlayer serverPlayer = EntityArgument.getPlayer(context, PLAYER_ARGUMENT);
-    int day = IntegerArgumentType.getInteger(context, DAY_ARGUMENT);
+    int day = IntegerArgument.getInteger(context, DAY_ARGUMENT);
     if (!RewardManager.isRunning()) {
       return sendFailureMessage(source, "Daily Rewards is not running.");
     }
 
     TrackDefinition track =
-        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+        getTrackOrSendFailure(source, StringArgument.getString(context, TRACK_ARGUMENT));
     if (track == null) {
       return FAILURE;
     }
@@ -326,7 +327,7 @@ public class DebugCommand extends Command {
     }
 
     TrackDefinition track =
-        getTrackOrSendFailure(source, StringArgumentType.getString(context, TRACK_ARGUMENT));
+        getTrackOrSendFailure(source, StringArgument.getString(context, TRACK_ARGUMENT));
     if (track == null) {
       return FAILURE;
     }

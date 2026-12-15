@@ -20,11 +20,11 @@
 package de.markusbordihn.dailyrewards.rewards;
 
 import de.markusbordihn.dailyrewards.Constants;
-import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
-import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.core.TrackEditor;
 import de.markusbordihn.dailyrewards.core.TrackLogic;
 import de.markusbordihn.dailyrewards.core.TrackSources;
+import de.markusbordihn.dailyrewards.data.rewards.RewardDay;
+import de.markusbordihn.dailyrewards.data.rewards.RewardEntry;
 import de.markusbordihn.dailyrewards.data.rewards.RewardType;
 import de.markusbordihn.dailyrewards.data.track.TrackDefinition;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
@@ -41,14 +41,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
-import net.minecraft.commands.Commands;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -64,7 +63,7 @@ public class TrackEditorService {
   private TrackEditorService() {}
 
   public static boolean canEdit(ServerPlayer serverPlayer) {
-    return RewardManager.isRunning() && Commands.LEVEL_ADMINS.check(serverPlayer.permissions());
+    return RewardManager.isRunning() && CommandPermissionLevels.LEVEL_ADMINS.check(serverPlayer.permissions());
   }
 
   public static void open(ServerPlayer serverPlayer, String trackId, int month, int page) {
@@ -185,7 +184,7 @@ public class TrackEditorService {
       }
       case SET_COUNT -> {
         RewardEntry entry = itemEntry(serverPlayer, track, month, dayIndex, entryIndex);
-        int count = Mth.clamp(message.count(), 1, MAX_COUNT);
+        int count = Math.clamp(message.count(), 1, MAX_COUNT);
         yield entry == null
             ? null
             : current ->
@@ -304,7 +303,7 @@ public class TrackEditorService {
 
     int resolvedMonth = month >= 1 && month <= 12 ? month : RewardManager.today().getMonthValue();
     int pageCount = pageCount(dayCount(track, resolvedMonth));
-    return new EditorView(track.id(), resolvedMonth, Mth.clamp(page, 0, pageCount - 1));
+    return new EditorView(track.id(), resolvedMonth, Math.clamp(page, 0, pageCount - 1));
   }
 
   private static int pageCount(int dayCount) {
