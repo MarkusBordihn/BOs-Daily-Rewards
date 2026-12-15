@@ -19,7 +19,6 @@
 
 package de.markusbordihn.dailyrewards.client.screen;
 
-import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Day;
 import de.markusbordihn.dailyrewards.client.ClientRewardData.Track;
 import de.markusbordihn.dailyrewards.client.ClientRewardData;
@@ -28,7 +27,6 @@ import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.network.chat.Component;
 
 public class CalendarRewardScreen extends RewardScreen {
 
@@ -70,7 +68,7 @@ public class CalendarRewardScreen extends RewardScreen {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
-        GuiSprites.CALENDAR,
+        this.panelTexture,
         this.leftPos,
         this.topPos,
         0,
@@ -81,7 +79,7 @@ public class CalendarRewardScreen extends RewardScreen {
         256);
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
-        GuiSprites.CALENDAR,
+        this.panelTexture,
         this.leftPos,
         this.topPos + footerTop,
         0,
@@ -110,20 +108,14 @@ public class CalendarRewardScreen extends RewardScreen {
 
   @Override
   protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-    GuiSprites.icon(guiGraphics, this.leftPos + 7, this.topPos + 25, GuiSprites.ICON_STAR);
-    guiGraphics.drawString(
-        this.font,
-        Component.translatable(
-            Constants.TEXT_PREFIX + "progress", this.track.progress(), this.track.length()),
-        this.leftPos + 25,
+    this.renderInfoLine(
+        guiGraphics,
         this.topPos + 29,
-        TEXT_COLOR,
-        false);
-    Component streak = this.getStreakText();
-    int streakWidth = this.font.width(streak);
-    int streakX = this.leftPos + WIDTH - 8 - streakWidth;
-    guiGraphics.drawString(this.font, streak, streakX, this.topPos + 29, TEXT_COLOR, false);
-    GuiSprites.icon(guiGraphics, streakX - 18, this.topPos + 25, GuiSprites.ICON_FLAME);
+        GuiSprites.ICON_STAR,
+        progressText(this.track),
+        GuiSprites.ICON_FLAME,
+        this.getStreakText(),
+        TEXT_COLOR);
 
     List<Day> days = this.track.days();
     for (Day day : days) {
@@ -133,7 +125,7 @@ public class CalendarRewardScreen extends RewardScreen {
           switch (day.state()) {
             case TODAY -> GuiSprites.CELL_TODAY;
             case CLAIMABLE -> GuiSprites.CELL_CLAIMABLE;
-            case CLAIMED, SKIPPED, UNLOCKED -> GuiSprites.CELL_CLAIMED;
+            case CLAIMED, SKIPPED -> GuiSprites.CELL_CLAIMED;
             case MISSED -> GuiSprites.CELL_MISSED;
             case EMPTY -> GuiSprites.CELL_EMPTY;
             default -> GuiSprites.CELL_NORMAL;

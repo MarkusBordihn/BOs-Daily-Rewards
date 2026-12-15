@@ -310,7 +310,7 @@ class TrackLogicMultiDayTest {
   }
 
   @Test
-  @DisplayName("skip_day and lock_day give no reward but count as played days of the streak")
+  @DisplayName("skip_day and the removed lock_day give no reward but count as played days")
   void skipAndLockDaysCountWithoutReward() {
     TrackDefinition track =
         TrackLogicTest.parse(
@@ -319,7 +319,7 @@ class TrackLogicMultiDayTest {
     LocalDate firstDay = LocalDate.of(2026, 6, 1);
     List<RewardDay> plan = TrackLogic.plan(track, firstDay, 0L);
     assertEquals(
-        List.of(DayState.TODAY, DayState.SKIP, DayState.LOCKED, DayState.UPCOMING),
+        List.of(DayState.TODAY, DayState.SKIP, DayState.SKIP, DayState.UPCOMING),
         TrackLogic.dayStates(track, TrackState.EMPTY, firstDay, plan));
 
     TrackState state = TrackState.EMPTY;
@@ -336,7 +336,7 @@ class TrackLogicMultiDayTest {
 
     LocalDate lastDay = firstDay.plusDays(3);
     assertEquals(
-        List.of(DayState.CLAIMABLE, DayState.SKIPPED, DayState.UNLOCKED, DayState.CLAIMABLE),
+        List.of(DayState.CLAIMABLE, DayState.SKIPPED, DayState.SKIPPED, DayState.CLAIMABLE),
         TrackLogic.dayStates(track, state, lastDay, plan));
   }
 

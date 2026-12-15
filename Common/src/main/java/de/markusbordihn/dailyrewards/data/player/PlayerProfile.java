@@ -33,15 +33,17 @@ public record PlayerProfile(
     String onlineDate,
     int onlineSeconds,
     String remindedDate,
+    String firstJoinDate,
     Map<String, TrackState> tracks) {
 
-  public static final PlayerProfile EMPTY = new PlayerProfile("", "", 0, "", Map.of());
+  public static final PlayerProfile EMPTY = new PlayerProfile("", "", 0, "", "", Map.of());
 
   public PlayerProfile {
     name = name == null ? "" : name;
     onlineDate = onlineDate == null ? "" : onlineDate;
     onlineSeconds = Math.max(0, onlineSeconds);
     remindedDate = remindedDate == null ? "" : remindedDate;
+    firstJoinDate = firstJoinDate == null ? "" : firstJoinDate;
     tracks =
         tracks == null ? Map.of() : Collections.unmodifiableMap(new TreeMap<>(tracks));
   }
@@ -61,6 +63,9 @@ public record PlayerProfile(
                     Codec.STRING
                         .optionalFieldOf("RemindedDate", "")
                         .forGetter(PlayerProfile::remindedDate),
+                    Codec.STRING
+                        .optionalFieldOf("FirstJoinDate", "")
+                        .forGetter(PlayerProfile::firstJoinDate),
                     LenientCodecs.map(Codec.STRING, TrackState.codec(itemCodec))
                         .optionalFieldOf("Tracks", Map.of())
                         .forGetter(PlayerProfile::tracks))
@@ -93,26 +98,61 @@ public record PlayerProfile(
 
   public PlayerProfile withName(String name) {
     return new PlayerProfile(
-        name, this.onlineDate, this.onlineSeconds, this.remindedDate, this.tracks);
+        name,
+        this.onlineDate,
+        this.onlineSeconds,
+        this.remindedDate,
+        this.firstJoinDate,
+        this.tracks);
   }
 
   public PlayerProfile withOnlineDate(String onlineDate) {
     return new PlayerProfile(
-        this.name, onlineDate, this.onlineSeconds, this.remindedDate, this.tracks);
+        this.name,
+        onlineDate,
+        this.onlineSeconds,
+        this.remindedDate,
+        this.firstJoinDate,
+        this.tracks);
   }
 
   public PlayerProfile withOnlineSeconds(int onlineSeconds) {
     return new PlayerProfile(
-        this.name, this.onlineDate, onlineSeconds, this.remindedDate, this.tracks);
+        this.name,
+        this.onlineDate,
+        onlineSeconds,
+        this.remindedDate,
+        this.firstJoinDate,
+        this.tracks);
   }
 
   public PlayerProfile withRemindedDate(String remindedDate) {
     return new PlayerProfile(
-        this.name, this.onlineDate, this.onlineSeconds, remindedDate, this.tracks);
+        this.name,
+        this.onlineDate,
+        this.onlineSeconds,
+        remindedDate,
+        this.firstJoinDate,
+        this.tracks);
+  }
+
+  public PlayerProfile withFirstJoinDate(String firstJoinDate) {
+    return new PlayerProfile(
+        this.name,
+        this.onlineDate,
+        this.onlineSeconds,
+        this.remindedDate,
+        firstJoinDate,
+        this.tracks);
   }
 
   public PlayerProfile withTracks(Map<String, TrackState> tracks) {
     return new PlayerProfile(
-        this.name, this.onlineDate, this.onlineSeconds, this.remindedDate, tracks);
+        this.name,
+        this.onlineDate,
+        this.onlineSeconds,
+        this.remindedDate,
+        this.firstJoinDate,
+        tracks);
   }
 }

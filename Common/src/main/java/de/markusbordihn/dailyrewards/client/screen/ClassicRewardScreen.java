@@ -50,8 +50,35 @@ public class ClassicRewardScreen extends RewardScreen {
   private static final int DAYS_BEFORE_PROGRESS = 4;
   private static final int DAYS_AFTER_PROGRESS = 2;
   private static final int TITLE_BAR_OVERLAP = 8;
-  private static final int CHEST_ICON_V = 40;
   private static final int NO_MARKER = -1;
+
+  private static final int CLASSIC_TEXTURE_WIDTH = 256;
+  private static final int CLASSIC_TEXTURE_HEIGHT = 64;
+  private static final int HEADER_X = 4;
+  private static final int HEADER_WIDTH = 168;
+  private static final int HEADER_HEIGHT = 16;
+  private static final int RIBBON_X = 7;
+  private static final int RIBBON_ABOVE_TITLE = 8;
+  private static final int RIBBON_V = 16;
+  private static final int RIBBON_SECOND_V = 34;
+  private static final int RIBBON_WIDTH = 163;
+  private static final int RIBBON_HEIGHT = 18;
+  private static final int ARROW_X = 12;
+  private static final int ARROW_BELOW_TITLE = 18;
+  private static final int ARROW_V = 52;
+  private static final int ARROW_WIDTH = 159;
+  private static final int ARROW_HEIGHT = 12;
+
+  // classic_icons.png is 128x64 at double resolution, the sizes below are in GUI pixels.
+  private static final int ICONS_TEXTURE_WIDTH = 64;
+  private static final int ICONS_TEXTURE_HEIGHT = 32;
+  private static final int STAR_U = 0;
+  private static final int STAR_SIZE = 8;
+  private static final int OVERVIEW_BOX_U = 12;
+  private static final int OVERVIEW_BOX_WIDTH = 20;
+  private static final int OVERVIEW_BOX_HEIGHT = 29;
+  private static final int CHEST_U = 32;
+  private static final int CHEST_SIZE = 32;
 
   private static final int SIDE_TAB_WIDTH = 32;
   private static final int SIDE_TAB_HEIGHT = 28;
@@ -202,45 +229,26 @@ public class ClassicRewardScreen extends RewardScreen {
         7,
         256,
         256);
-    switch (this.view) {
-      case COMPACT ->
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              this.getCompactTracks().size() > 1
-                  ? GuiSprites.CLASSIC_COMPACT_COMBINED
-                  : GuiSprites.CLASSIC_COMPACT,
-              this.leftPos + 1,
-              this.topPos,
-              0,
-              0,
-              WIDTH,
-              140,
-              256,
-              256);
-      case OVERVIEW ->
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.CLASSIC_OVERVIEW,
-              this.leftPos + 1,
-              this.topPos,
-              0,
-              0,
-              WIDTH,
-              17,
-              256,
-              256);
-      case SPECIAL_OVERVIEW ->
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.CLASSIC_SPECIAL_OVERVIEW,
-              this.leftPos + 1,
-              this.topPos,
-              0,
-              0,
-              WIDTH,
-              17,
-              256,
-              256);
+    blitClassic(guiGraphics, this.leftPos + HEADER_X, this.topPos, 0, HEADER_WIDTH, HEADER_HEIGHT);
+    if (this.view == ClassicView.COMPACT) {
+      List<Track> tracks = this.getCompactTracks();
+      for (int section = 0; section < tracks.size(); section++) {
+        int titleY = this.topPos + sectionTitleY(section, tracks.size() > 1);
+        blitClassic(
+            guiGraphics,
+            this.leftPos + RIBBON_X,
+            titleY - RIBBON_ABOVE_TITLE,
+            section == 0 ? RIBBON_V : RIBBON_SECOND_V,
+            RIBBON_WIDTH,
+            RIBBON_HEIGHT);
+        blitClassic(
+            guiGraphics,
+            this.leftPos + ARROW_X,
+            titleY + ARROW_BELOW_TITLE,
+            ARROW_V,
+            ARROW_WIDTH,
+            ARROW_HEIGHT);
+      }
     }
 
     this.renderSideTabs(guiGraphics, true);
@@ -255,6 +263,48 @@ public class ClassicRewardScreen extends RewardScreen {
     }
     return Identifier.withDefaultNamespace(
         "advancements/tab_left_" + position + (selected ? "_selected" : ""));
+  }
+
+  private static int sectionTitleY(int section, boolean combined) {
+    if (!combined) {
+      return 59;
+    }
+
+    return section == 0 ? 29 : 94;
+  }
+
+  private static void blitClassic(
+      GuiGraphics guiGraphics, int x, int y, int v, int width, int height) {
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.CLASSIC,
+        x,
+        y,
+        0,
+        v,
+        width,
+        height,
+        CLASSIC_TEXTURE_WIDTH,
+        CLASSIC_TEXTURE_HEIGHT);
+  }
+
+  private static void blitIcon(
+      GuiGraphics guiGraphics, int x, int y, int u, int width, int height) {
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.CLASSIC_ICONS,
+        x,
+        y,
+        u,
+        0,
+        width,
+        height,
+        ICONS_TEXTURE_WIDTH,
+        ICONS_TEXTURE_HEIGHT);
+  }
+
+  private static void blitStar(GuiGraphics guiGraphics, int x, int y) {
+    blitIcon(guiGraphics, x, y, STAR_U, STAR_SIZE, STAR_SIZE);
   }
 
   private void renderSideTabs(GuiGraphics guiGraphics, boolean selectedOnly) {
@@ -282,31 +332,11 @@ public class ClassicRewardScreen extends RewardScreen {
         case OVERVIEW ->
             guiGraphics.renderItem(this.getCompactTracks().get(0).icon(), x + 10, y + 6);
         case SPECIAL_OVERVIEW ->
-            guiGraphics.blit(
-                RenderPipelines.GUI_TEXTURED,
-                GuiSprites.CLASSIC_ICONS,
-                x + 7,
-                y + 2,
-                0,
-                CHEST_ICON_V,
-                32,
-                32,
-                256,
-                256);
+            blitIcon(guiGraphics, x + 7, y + 2, CHEST_U, CHEST_SIZE, CHEST_SIZE);
       }
       Track tabTrack = this.getTrackOfView(tabView);
       if (tabTrack != null && tabTrack.countClaimable() > 0 && !selected) {
-        guiGraphics.blit(
-            RenderPipelines.GUI_TEXTURED,
-            GuiSprites.CLASSIC_ICONS,
-            x + 2,
-            y + 2,
-            0,
-            0,
-            8,
-            8,
-            256,
-            256);
+        blitStar(guiGraphics, x + 2, y + 2);
       }
     }
   }
@@ -351,10 +381,9 @@ public class ClassicRewardScreen extends RewardScreen {
       return;
     }
     List<Track> tracks = this.getCompactTracks();
-    boolean combined = tracks.size() > 1;
     for (int section = 0; section < tracks.size(); section++) {
       Track sectionTrack = tracks.get(section);
-      int titleY = combined ? (section == 0 ? 29 : 94) : 59;
+      int titleY = sectionTitleY(section, tracks.size() > 1);
       int slotY = titleY + 16;
       int timerY = titleY + (section == 0 ? 38 : 39);
       Component sectionTitle =
@@ -442,17 +471,7 @@ public class ClassicRewardScreen extends RewardScreen {
       GuiSprites.classicMarker(guiGraphics, x, y, markerX);
     }
     if (day.state() == DayState.CLAIMABLE) {
-      guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
-          GuiSprites.CLASSIC_ICONS,
-          x + 12,
-          y - 5,
-          0,
-          0,
-          8,
-          8,
-          256,
-          256);
+      blitStar(guiGraphics, x + 12, y - 5);
     } else if (!day.state().isPast()) {
       guiGraphics.fill(x - 1, y - 1, x + 17, y + 17, 0x80AAAAAA);
     }
@@ -464,8 +483,6 @@ public class ClassicRewardScreen extends RewardScreen {
       case HIDDEN -> GuiSprites.CLASSIC_MARKER_HIDDEN;
       case SKIP -> GuiSprites.CLASSIC_MARKER_SKIP;
       case SKIPPED -> GuiSprites.CLASSIC_MARKER_SKIPPED;
-      case LOCKED -> GuiSprites.CLASSIC_MARKER_LOCK;
-      case UNLOCKED -> GuiSprites.CLASSIC_MARKER_UNLOCK;
       case EMPTY, MISSED -> GuiSprites.CLASSIC_MARKER_EMPTY;
       default -> NO_MARKER;
     };
@@ -475,17 +492,8 @@ public class ClassicRewardScreen extends RewardScreen {
     for (Day day : viewTrack.days()) {
       int boxX = this.overviewX(day.index());
       int boxY = this.overviewY(day.index());
-      guiGraphics.blit(
-          RenderPipelines.GUI_TEXTURED,
-          GuiSprites.CLASSIC_ICONS,
-          boxX,
-          boxY,
-          0,
-          11,
-          20,
-          29,
-          256,
-          256);
+      blitIcon(
+          guiGraphics, boxX, boxY, OVERVIEW_BOX_U, OVERVIEW_BOX_WIDTH, OVERVIEW_BOX_HEIGHT);
       this.renderClassicSlot(guiGraphics, day, boxX + 2, boxY + 2);
       String number = Integer.toString(day.index() + 1);
       guiGraphics.drawString(
@@ -516,9 +524,8 @@ public class ClassicRewardScreen extends RewardScreen {
       return null;
     }
     List<Track> tracks = this.getCompactTracks();
-    boolean combined = tracks.size() > 1;
     for (int section = 0; section < tracks.size(); section++) {
-      int slotY = (combined ? (section == 0 ? 29 : 94) : 59) + 16;
+      int slotY = sectionTitleY(section, tracks.size() > 1) + 16;
       for (Slot slot : this.getSlots(tracks.get(section), slotY)) {
         if (ScreenInput.isInside(mouseX, mouseY, slot.x() - 1, slot.y() - 1, 18, 18)) {
           this.hoveredTrack = tracks.get(section);

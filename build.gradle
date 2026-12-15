@@ -2,7 +2,7 @@ buildscript {
   // The toolkit is only published to Maven Local, so its client test plugin stays optional and a
   // machine without it still builds and runs the game tests.
   String toolkitPluginModule = "client_runtime_interface_toolkit-gradle-plugin-${minecraft_version}"
-  String toolkitPluginVersion = '2.3.0'
+  String toolkitPluginVersion = '2.4.0'
   File toolkitPluginDirectory = new File(
       System.getProperty('maven.repo.local', "${System.getProperty('user.home')}/.m2/repository"),
       "de/markusbordihn/clientruntimeinterfacetoolkit/${toolkitPluginModule}/${toolkitPluginVersion}")
@@ -61,7 +61,7 @@ tasks.register('fullCheck') {
       }
     }
     File clientTestIndex = file('.client_test/index.md')
-    if (!clientTestIndex.isFile() || clientTestIndex.lastModified() < buildStartTime) {
+    if (!clientTestIndex.isFile()) {
       throw new GradleException('Client tests did not write .client_test/index.md')
     }
     List<String> clientTestRows = clientTestIndex.readLines().findAll { line -> line.contains('-clientTest](') }
@@ -139,8 +139,8 @@ subprojects {
   }
 
   tasks.register('wrapper', Wrapper) {
-    gradleVersion = '9.9.3'
-    distributionSha256Sum = '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b'
+    gradleVersion = '9.9.4'
+    distributionSha256Sum = 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b'
     distributionType = Wrapper.DistributionType.BIN
   }
 

@@ -26,12 +26,15 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 
 public class AdventRewardScreen extends RewardScreen {
 
@@ -44,23 +47,63 @@ public class AdventRewardScreen extends RewardScreen {
   private static final int BRASS_PLATE_TEXT_Y = 7;
   private static final int BOARDED_PLATE_COLOR = 0xC0281A10;
 
+  private static final int ICON_OFFSET_X = 8;
+  private static final int ICON_OFFSET_Y = 6;
+  private static final int ITEM_HALF_SIZE = 8;
+  private static final int FLIGHT_ARC_HEIGHT = 10;
+  private static final float FLIGHT_SHRINK = 0.4f;
+  private static final long DOOR_SWING_MILLIS = 350;
+  private static final long ITEM_FLIGHT_MILLIS = 650;
+
   private final List<Integer> doorOrder = new ArrayList<>();
+  private final Map<Integer, Long> doorSwingStartMillisByDay = new HashMap<>();
+  private final Map<Integer, Long> itemFlightStartMillisByDay = new HashMap<>();
 
   public AdventRewardScreen(ClientRewardData data, Track track) {
     super(ScreenStyle.ADVENT, data, track);
-    this.shuffleDoors();
+    this.arrangeDoors();
   }
 
   @Override
   protected void onTrackChanged() {
-    this.shuffleDoors();
+    this.arrangeDoors();
+    this.doorSwingStartMillisByDay.clear();
+    this.itemFlightStartMillisByDay.clear();
   }
 
-  private void shuffleDoors() {
+  @Override
+  public void update(ClientRewardData newData, Track newTrack) {
+    Track previousTrack = this.track;
+    super.update(newData, newTrack);
+    if (!previousTrack.id().equals(newTrack.id())) {
+      return;
+    }
+
+    long now = Util.getMillis();
+    for (Day day : newTrack.days()) {
+      if (day.index() >= previousTrack.days().size()) {
+        continue;
+      }
+
+      DayState previousState = previousTrack.days().get(day.index()).state();
+      if (previousState == DayState.CLAIMABLE && day.state() == DayState.CLAIMED) {
+        this.itemFlightStartMillisByDay.put(day.index(), now);
+      } else if ((previousState == DayState.TODAY || previousState == DayState.UPCOMING)
+          && day.state() == DayState.CLAIMABLE) {
+        this.doorSwingStartMillisByDay.put(day.index(), now);
+      }
+    }
+  }
+
+  private void arrangeDoors() {
     this.doorOrder.clear();
     for (int index = 0; index < this.track.days().size(); index++) {
       this.doorOrder.add(index);
     }
+    if (!this.track.shuffleDoors()) {
+      return;
+    }
+
     Collections.shuffle(
         this.doorOrder, new Random(this.track.id().hashCode() * 31L + this.track.year()));
   }
@@ -72,7 +115,7 @@ public class AdventRewardScreen extends RewardScreen {
 
   @Override
   protected int panelHeight() {
-    int gridBottom = GRID_Y + this.rows() * (GuiSprites.DOOR_SIZE + this.gap()) - this.gap();
+    int gridBottom = GRID_Y + this.doorGrid().height();
     int unusedHeight = Math.max(0, HEIGHT - gridBottom - FOOTER_HEIGHT);
     // Cutting whole brick periods of advent.png hides the seam between the brick rows.
     return HEIGHT - unusedHeight / BRICK_PERIOD * BRICK_PERIOD;
@@ -81,6 +124,11 @@ public class AdventRewardScreen extends RewardScreen {
   @Override
   protected int centeredPanelHeight() {
     return HEIGHT;
+  }
+
+  @Override
+  protected boolean showsHeaderBanner() {
+    return true;
   }
 
   @Override
@@ -103,29 +151,16 @@ public class AdventRewardScreen extends RewardScreen {
     return true;
   }
 
-  private int columns() {
-    int dayCount = this.track.days().size();
-    return dayCount <= 7 || dayCount > 24 ? 7 : 6;
-  }
-
-  private int rows() {
-    return Math.max(1, (this.track.days().size() + this.columns() - 1) / this.columns());
-  }
-
-  private int gap() {
-    return this.rows() > 4 ? 3 : 4;
+  private DoorGrid doorGrid() {
+    return new DoorGrid(this.track.days().size(), WIDTH);
   }
 
   private int doorX(int position) {
-    int columns = this.columns();
-    int gridWidth = columns * GuiSprites.DOOR_SIZE + (columns - 1) * this.gap();
-    return this.leftPos
-        + (WIDTH - gridWidth) / 2
-        + (position % columns) * (GuiSprites.DOOR_SIZE + this.gap());
+    return this.leftPos + this.doorGrid().offsetX(position);
   }
 
   private int doorY(int position) {
-    return this.topPos + GRID_Y + (position / this.columns()) * (GuiSprites.DOOR_SIZE + this.gap());
+    return this.topPos + GRID_Y + this.doorGrid().offsetY(position);
   }
 
   @Override
@@ -133,7 +168,7 @@ public class AdventRewardScreen extends RewardScreen {
     int footerTop = this.panelHeight() - FOOTER_HEIGHT;
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
-        GuiSprites.ADVENT,
+        this.panelTexture,
         this.leftPos,
         this.topPos,
         0,
@@ -144,7 +179,7 @@ public class AdventRewardScreen extends RewardScreen {
         256);
     guiGraphics.blit(
         RenderPipelines.GUI_TEXTURED,
-        GuiSprites.ADVENT,
+        this.panelTexture,
         this.leftPos,
         this.topPos + footerTop,
         0,
@@ -159,105 +194,115 @@ public class AdventRewardScreen extends RewardScreen {
   protected void renderDays(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     List<Day> days = this.track.days();
     if (this.doorOrder.size() != days.size()) {
-      this.shuffleDoors();
+      this.arrangeDoors();
     }
+    long now = Util.getMillis();
+    this.doorSwingStartMillisByDay
+        .values()
+        .removeIf(startMillis -> now - startMillis >= DOOR_SWING_MILLIS);
+    this.itemFlightStartMillisByDay
+        .values()
+        .removeIf(startMillis -> now - startMillis >= ITEM_FLIGHT_MILLIS);
     for (int position = 0; position < days.size(); position++) {
       Day day = days.get(this.doorOrder.get(position));
       int x = this.doorX(position);
       int y = this.doorY(position);
       switch (day.state()) {
         case CLAIMABLE -> {
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.WIDGETS,
-              x,
-              y,
-              GuiSprites.DOOR_OPEN_CLAIMABLE,
-              GuiSprites.DOOR_Y,
-              28,
-              28,
-              256,
-              256);
-          this.renderDayIcon(guiGraphics, day, x + 8, y + 6);
+          renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_OPEN_CLAIMABLE);
+          this.renderDayIcon(guiGraphics, day, x + ICON_OFFSET_X, y + ICON_OFFSET_Y);
           this.renderRarityGem(guiGraphics, day, x + 2, y + 19);
           this.renderSparkle(guiGraphics, x + 20, y + 2, position * 7);
         }
-        case CLAIMED, SKIPPED, UNLOCKED -> {
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.WIDGETS,
-              x,
-              y,
-              GuiSprites.DOOR_OPEN,
-              GuiSprites.DOOR_Y,
-              28,
-              28,
-              256,
-              256);
-          this.renderDayIcon(guiGraphics, day, x + 8, y + 6);
-          this.renderRarityGem(guiGraphics, day, x + 2, y + 19);
+        case CLAIMED, SKIPPED -> {
+          renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_OPEN);
+          if (!this.itemFlightStartMillisByDay.containsKey(day.index())) {
+            this.renderDayIcon(guiGraphics, day, x + ICON_OFFSET_X, y + ICON_OFFSET_Y);
+            this.renderRarityGem(guiGraphics, day, x + 2, y + 19);
+          }
         }
-        case EMPTY ->
-            guiGraphics.blit(
-                RenderPipelines.GUI_TEXTURED,
-                GuiSprites.WIDGETS,
-                x,
-                y,
-                GuiSprites.DOOR_OPEN,
-                GuiSprites.DOOR_Y,
-                28,
-                28,
-                256,
-                256);
+        case EMPTY -> renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_OPEN);
         case MISSED -> {
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.WIDGETS,
-              x,
-              y,
-              GuiSprites.DOOR_BOARDED,
-              GuiSprites.DOOR_Y,
-              28,
-              28,
-              256,
-              256);
+          renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_BOARDED);
           this.renderBoardedDoorNumber(guiGraphics, day, x, y);
         }
         case TODAY -> {
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.WIDGETS,
-              x,
-              y,
-              GuiSprites.DOOR_TODAY,
-              GuiSprites.DOOR_Y,
-              28,
-              28,
-              256,
-              256);
+          renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_TODAY);
           this.renderDoorNumber(guiGraphics, day, x, y);
           this.renderSpecialDoorStar(guiGraphics, day, x, y);
         }
         default -> {
-          guiGraphics.blit(
-              RenderPipelines.GUI_TEXTURED,
-              GuiSprites.WIDGETS,
-              x,
-              y,
-              GuiSprites.DOOR_CLOSED,
-              GuiSprites.DOOR_Y,
-              28,
-              28,
-              256,
-              256);
+          renderDoorSprite(guiGraphics, x, y, GuiSprites.DOOR_CLOSED);
           this.renderDoorNumber(guiGraphics, day, x, y);
           this.renderSpecialDoorStar(guiGraphics, day, x, y);
         }
       }
-      if (ScreenInput.isInside(mouseX, mouseY, x, y, 28, 28)) {
-        guiGraphics.fill(x + 2, y + 2, x + 26, y + 26, 0x28FFFFFF);
+      Long swingStartMillis = this.doorSwingStartMillisByDay.get(day.index());
+      if (swingStartMillis != null) {
+        renderSwingingDoor(
+            guiGraphics, x, y, (now - swingStartMillis) / (float) DOOR_SWING_MILLIS);
+      }
+      if (ScreenInput.isInside(mouseX, mouseY, x, y, GuiSprites.DOOR_SIZE, GuiSprites.DOOR_SIZE)) {
+        guiGraphics.fill(
+            x + 2, y + 2, x + GuiSprites.DOOR_SIZE - 2, y + GuiSprites.DOOR_SIZE - 2, 0x28FFFFFF);
       }
     }
+    this.renderFlyingItems(guiGraphics, days, now);
+  }
+
+  private static void renderDoorSprite(GuiGraphics guiGraphics, int x, int y, int spriteX) {
+    guiGraphics.blit(
+        RenderPipelines.GUI_TEXTURED,
+        GuiSprites.WIDGETS,
+        x,
+        y,
+        spriteX,
+        GuiSprites.DOOR_Y,
+        GuiSprites.DOOR_SIZE,
+        GuiSprites.DOOR_SIZE,
+        256,
+        256);
+  }
+
+  private static void renderSwingingDoor(GuiGraphics guiGraphics, int x, int y, float progress) {
+    guiGraphics.pose().pushMatrix();
+    guiGraphics.pose().translate(x, y);
+    guiGraphics.pose().scale(Math.max(0.0f, 1.0f - progress), 1.0f);
+    renderDoorSprite(guiGraphics, 0, 0, GuiSprites.DOOR_CLOSED);
+    guiGraphics.pose().popMatrix();
+  }
+
+  private void renderFlyingItems(GuiGraphics guiGraphics, List<Day> days, long now) {
+    for (Map.Entry<Integer, Long> flight : this.itemFlightStartMillisByDay.entrySet()) {
+      int dayIndex = flight.getKey();
+      int position = this.doorOrder.indexOf(dayIndex);
+      if (position >= 0) {
+        this.renderFlyingItem(
+            guiGraphics,
+            days.get(dayIndex),
+            this.doorX(position) + ICON_OFFSET_X,
+            this.doorY(position) + ICON_OFFSET_Y,
+            (now - flight.getValue()) / (float) ITEM_FLIGHT_MILLIS);
+      }
+    }
+  }
+
+  private void renderFlyingItem(
+      GuiGraphics guiGraphics, Day day, int startX, int startY, float progress) {
+    float targetX = this.width / 2f - ITEM_HALF_SIZE;
+    float targetY = this.height;
+    float eased = progress * progress;
+    float x = startX + (targetX - startX) * eased;
+    float y =
+        startY
+            - FLIGHT_ARC_HEIGHT * (float) Math.sin(progress * Math.PI)
+            + (targetY - startY) * eased;
+    float scale = 1.0f - FLIGHT_SHRINK * progress;
+    guiGraphics.pose().pushMatrix();
+    guiGraphics.pose().translate(x, y);
+    guiGraphics.pose().scale(scale, scale);
+    this.renderItem(guiGraphics, day.item(), 0, 0, false);
+    guiGraphics.pose().popMatrix();
   }
 
   private void renderDoorNumber(GuiGraphics guiGraphics, Day day, int x, int y) {
@@ -300,7 +345,12 @@ public class AdventRewardScreen extends RewardScreen {
     List<Day> days = this.track.days();
     for (int position = 0; position < days.size() && position < this.doorOrder.size(); position++) {
       if (ScreenInput.isInside(
-          mouseX, mouseY, this.doorX(position), this.doorY(position), 28, 28)) {
+          mouseX,
+          mouseY,
+          this.doorX(position),
+          this.doorY(position),
+          GuiSprites.DOOR_SIZE,
+          GuiSprites.DOOR_SIZE)) {
         return days.get(this.doorOrder.get(position));
       }
     }
