@@ -5,6 +5,13 @@
 This change log includes the summarized changes. For the full changelog, please go to
 the [GitHub History][history] instead.
 
+### 6.1.1
+
+- Fixed "Available in" showing one day too many per missed day on calendar and event tracks.
+- Fixed the banner, streak and classic screens not opening at today's reward after missed days.
+- Fixed "Event over" showing after the last claim although the event still runs that day.
+- Added `dateFormat` to show dates as "7. November", "November 7" or "2026-11-07".
+
 ### 6.1.0
 
 - Fixed "from earlier" listing clicked milestones and unclaimed rewards of other tracks.

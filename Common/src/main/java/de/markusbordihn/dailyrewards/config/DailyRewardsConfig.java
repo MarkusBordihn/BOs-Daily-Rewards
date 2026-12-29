@@ -22,6 +22,7 @@ package de.markusbordihn.dailyrewards.config;
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.core.RewardClock;
 import de.markusbordihn.dailyrewards.data.config.ClassicView;
+import de.markusbordihn.dailyrewards.data.config.DateFormat;
 import de.markusbordihn.dailyrewards.data.config.JoinReminder;
 import de.markusbordihn.dailyrewards.data.config.TrackSourceMode;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
@@ -64,6 +65,7 @@ public class DailyRewardsConfig {
   public static String forceScreen = "";
   public static boolean allowPlayerScreenSwitch = false;
   public static String classicView = ClassicView.COMPACT.id();
+  public static String dateFormat = DateFormat.DAY_FIRST.id();
   public static boolean showUnclaimedRewardsOnPlayerJoin = true;
   public static boolean showReceivedRewardMessage = true;
   public static boolean showRewardClaimCommandMessage = true;
@@ -140,6 +142,14 @@ public class DailyRewardsConfig {
               "First view of the classic screen (Daily Rewards 5.x rewardScreenType): compact,"
                   + " overview or special_overview.",
               "Players can switch the view with the tabs on the left side."),
+          choiceOption(
+              "dateFormat",
+              () -> dateFormat,
+              format -> dateFormat = DateFormat.parse(format, null).id(),
+              format -> DateFormat.parse(format, null) != null,
+              "day_first, month_first or iso",
+              "Dates on the reward screens: day_first (7. November), month_first (November 7) or"
+                  + " iso (2026-11-07)."),
           booleanOption(
               "allowPlayerCommand",
               () -> allowPlayerCommand,
@@ -240,6 +250,10 @@ public class DailyRewardsConfig {
   public static ClassicView getClassicView() {
     ClassicView forcedView = ClassicView.parse(forceScreen, null);
     return forcedView != null ? forcedView : ClassicView.parse(classicView, ClassicView.COMPACT);
+  }
+
+  public static DateFormat getDateFormat() {
+    return DateFormat.parse(dateFormat, DateFormat.DAY_FIRST);
   }
 
   public static TrackSourceMode getTrackSource() {

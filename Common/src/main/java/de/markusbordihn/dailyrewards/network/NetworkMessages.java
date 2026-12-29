@@ -31,6 +31,7 @@ public class NetworkMessages {
   public static final String KEY_OLDER = "Older";
   public static final String KEY_TEST_STYLE = "TestStyle";
   public static final String KEY_CLASSIC_VIEW = "ClassicView";
+  public static final String KEY_DATE_FORMAT = "DateFormat";
 
   private NetworkMessages() {}
 }
