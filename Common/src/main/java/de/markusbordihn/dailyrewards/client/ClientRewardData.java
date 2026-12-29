@@ -20,6 +20,7 @@
 package de.markusbordihn.dailyrewards.client;
 
 import de.markusbordihn.dailyrewards.data.config.ClassicView;
+import de.markusbordihn.dailyrewards.data.config.DateFormat;
 import de.markusbordihn.dailyrewards.data.rewards.RewardRarity;
 import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.MissedDayPolicy;
@@ -46,6 +47,7 @@ public class ClientRewardData {
   private final ScreenStyle forcedStyle;
   private final ScreenStyle testStyle;
   private final ClassicView classicView;
+  private final DateFormat dateFormat;
   private final long receivedAt;
 
   private ClientRewardData(CompoundTag payload, HolderLookup.Provider registries) {
@@ -59,6 +61,9 @@ public class ClientRewardData {
     this.classicView =
         ClassicView.parse(
             payload.getStringOr(NetworkMessages.KEY_CLASSIC_VIEW, ""), ClassicView.COMPACT);
+    this.dateFormat =
+        DateFormat.parse(
+            payload.getStringOr(NetworkMessages.KEY_DATE_FORMAT, ""), DateFormat.DAY_FIRST);
     ListTag trackList = payload.getListOrEmpty(NetworkMessages.KEY_TRACKS);
     for (int index = 0; index < trackList.size(); index++) {
       this.tracks.add(new Track(trackList.getCompoundOrEmpty(index), this.receivedAt, registries));
@@ -153,6 +158,10 @@ public class ClientRewardData {
 
   public ClassicView getClassicView() {
     return this.classicView;
+  }
+
+  public DateFormat getDateFormat() {
+    return this.dateFormat;
   }
 
   public int countClaimable() {
@@ -254,6 +263,32 @@ public class ClientRewardData {
         }
       }
       return -1;
+    }
+
+    public boolean isEventOver() {
+      return this.type == TrackType.EVENT && this.eventEnd.isEmpty();
+    }
+
+    public int getCurrentDayIndex() {
+      int todayDayIndex = this.getTodayDayIndex();
+      if (todayDayIndex >= 0) {
+        return todayDayIndex;
+      }
+
+      if (this.missedDays == MissedDayPolicy.CALENDAR && this.todayIndex >= 0) {
+        return this.todayIndex;
+      }
+
+      return this.progress - 1;
+    }
+
+    public int getNextDayIndex() {
+      int todayDayIndex = this.getTodayDayIndex();
+      return todayDayIndex >= 0 ? todayDayIndex : this.getCurrentDayIndex() + 1;
+    }
+
+    public int getDaysUntil(int dayIndex) {
+      return Math.max(1, dayIndex - this.getCurrentDayIndex());
     }
   }
 

@@ -47,8 +47,8 @@ public class ClassicRewardScreen extends RewardScreen {
   private static final float SLOT_STEP = 22.5F;
   private static final int SLOT_START_X = 10;
   private static final int WINDOW = 7;
-  private static final int DAYS_BEFORE_PROGRESS = 4;
-  private static final int DAYS_AFTER_PROGRESS = 2;
+  private static final int DAYS_BEFORE_NEXT_DAY = 4;
+  private static final int DAYS_AFTER_NEXT_DAY = 2;
   private static final int TITLE_BAR_OVERLAP = 8;
   private static final int NO_MARKER = -1;
 
@@ -436,9 +436,9 @@ public class ClassicRewardScreen extends RewardScreen {
   private List<Slot> getSlots(Track sectionTrack, int slotY) {
     List<Slot> slots = new ArrayList<>();
     List<Day> days = sectionTrack.days();
-    int progress = sectionTrack.progress();
-    int start = Math.max(0, progress - DAYS_BEFORE_PROGRESS);
-    int stop = Math.min(days.size() - 1, progress + DAYS_AFTER_PROGRESS);
+    int nextDayIndex = sectionTrack.getNextDayIndex();
+    int start = Math.max(0, nextDayIndex - DAYS_BEFORE_NEXT_DAY);
+    int stop = Math.min(days.size() - 1, nextDayIndex + DAYS_AFTER_NEXT_DAY);
     int count = stop - start + 1;
     float x = SLOT_START_X + (WINDOW - count) * SLOT_STEP;
     for (int index = start; index <= stop; index++) {
