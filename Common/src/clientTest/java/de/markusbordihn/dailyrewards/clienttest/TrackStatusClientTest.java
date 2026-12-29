@@ -23,15 +23,19 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.Until;
+import de.markusbordihn.clientruntimeinterfacetoolkit.testrunner.data.ScreenshotOptions;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class TrackStatusClientTest extends ClientTestBase {
 
@@ -110,6 +114,57 @@ class TrackStatusClientTest extends ClientTestBase {
     awaitClaimAllCount(1);
     client.assertLayoutClean();
     client.saveScreenshot("status/event_banner_first_day_ready");
+  }
+
+  @Test
+  @DisplayName("An event is not shown as over after the claim on its last day")
+  void claimedLastEventDayIsNotShownAsOver() throws IOException {
+    installTrack(
+        EVENT_TRACK_ID,
+        trackJson(
+            "Launch Week",
+            "event",
+            "banner",
+            TRACK_ONLINE_MINUTES,
+            "\"start\":\"09-28\",\"end\":\"10-04\",\"banner\":\"launch_week\"," + dayRewards(7)));
+    client.runCommand("dailyrewards debug time set 2030-10-04");
+    assertEquals(BANNER_SCREEN_ID, openTrack(EVENT_TRACK_ID));
+    reachOnlineTime();
+    awaitClaimAllCount(1);
+    claimAllOnScreen();
+    client.assertLayoutClean();
+    client.saveScreenshot("status/event_last_day_claimed");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"day_first", "month_first", "iso"})
+  @DisplayName("Event period and day tooltip follow the date format of the server")
+  void eventDatesFollowTheServerDateFormat(String dateFormat) throws IOException {
+    writeServerConfig(Map.of("dateFormat", dateFormat));
+    client.runCommand("dailyrewards reload");
+    try {
+      installTrack(
+          EVENT_TRACK_ID,
+          trackJson(
+              "Launch Week",
+              "event",
+              "banner",
+              TRACK_ONLINE_MINUTES,
+              "\"start\":\"09-28\",\"end\":\"10-11\",\"banner\":\"launch_week\","
+                  + dayRewards(14)));
+      client.runCommand("dailyrewards debug time set 2030-09-28");
+      assertEquals(BANNER_SCREEN_ID, openTrack(EVENT_TRACK_ID));
+      client.assertLayoutClean();
+      client.saveScreenshot("date_format/" + dateFormat + "_period");
+
+      openTrackInStyle(EVENT_TRACK_ID, "calendar");
+      client.input().mouseMove(calendarDayCenter(0).with("mode", "absolute"));
+      client.await(Until.settled(5));
+      client.saveScreenshot("date_format/" + dateFormat + "_tooltip", ScreenshotOptions.DEFAULT);
+    } finally {
+      writeServerConfig(Map.of("dateFormat", "day_first"));
+      client.runCommand("dailyrewards reload");
+    }
   }
 
   @Test
