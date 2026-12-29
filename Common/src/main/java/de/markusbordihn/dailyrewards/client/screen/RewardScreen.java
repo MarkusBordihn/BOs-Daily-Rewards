@@ -33,6 +33,7 @@ import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
 import de.markusbordihn.dailyrewards.rewards.Messages;
 import de.markusbordihn.dailyrewards.rewards.RewardItems;
+import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.format.TextStyle;
@@ -547,8 +548,7 @@ public abstract class RewardScreen extends Screen {
       return Component.translatable(prefix + "older", this.getOlderRewardsOfTrack().size());
     }
     if (seconds < 0) {
-      return Component.translatable(
-          prefix + (this.track.type() == TrackType.EVENT ? "event_over" : "done"));
+      return Component.translatable(prefix + (this.track.isEventOver() ? "event_over" : "done"));
     }
     if (seconds == 0) {
       return Component.translatable(prefix + "soon");
@@ -577,7 +577,7 @@ public abstract class RewardScreen extends Screen {
       return Component.translatable(Constants.TEXT_PREFIX + "reward_ready");
     }
     if (seconds < 0) {
-      return this.track.type() == TrackType.EVENT
+      return this.track.isEventOver()
           ? Component.translatable(Constants.TEXT_PREFIX + "event_finished")
           : Component.translatable(Constants.TEXT_PREFIX + "all_rewards_received");
     }
@@ -693,19 +693,26 @@ public abstract class RewardScreen extends Screen {
   }
 
   protected Component getDayLabel(Day day) {
-    if (this.track.missedDays() == MissedDayPolicy.CALENDAR
-        && this.track.type() == TrackType.MONTHLY) {
-      return Component.literal((day.index() + 1) + ". " + monthName(this.track.month()));
-    }
-    if (this.track.type() == TrackType.EVENT && !this.track.eventStart().isEmpty()) {
-      try {
-        LocalDate date = LocalDate.parse(this.track.eventStart()).plusDays(day.index());
-        return Component.literal(date.getDayOfMonth() + ". " + monthName(date.getMonthValue()));
-      } catch (RuntimeException exception) {
-        // Fall back to the day number.
+    LocalDate date = this.getFixedDate(day);
+    return date == null
+        ? Component.translatable(Constants.TEXT_PREFIX + "day", day.index() + 1)
+        : Component.literal(
+            DateTexts.date(this.data.getDateFormat(), date, selectedLocale()));
+  }
+
+  private LocalDate getFixedDate(Day day) {
+    try {
+      if (this.track.missedDays() == MissedDayPolicy.CALENDAR
+          && this.track.type() == TrackType.MONTHLY) {
+        return LocalDate.of(this.track.year(), this.track.month(), day.index() + 1);
       }
+      if (this.track.type() == TrackType.EVENT && !this.track.eventStart().isEmpty()) {
+        return LocalDate.parse(this.track.eventStart()).plusDays(day.index());
+      }
+    } catch (DateTimeException exception) {
+      return null;
     }
-    return Component.translatable(Constants.TEXT_PREFIX + "day", day.index() + 1);
+    return null;
   }
 
   protected Component getStateLine(Day day) {
@@ -723,9 +730,7 @@ public abstract class RewardScreen extends Screen {
             : Component.translatable(prefix + "today").withStyle(ChatFormatting.YELLOW);
       }
       case UPCOMING, HIDDEN -> {
-        int todayIndex = this.track.getTodayDayIndex();
-        int reference = todayIndex >= 0 ? todayIndex : this.track.progress();
-        int days = Math.max(1, day.index() - reference + (todayIndex >= 0 ? 0 : 1));
+        int days = this.track.getDaysUntil(day.index());
         String upcomingKey =
             this.track.missedDays() == MissedDayPolicy.KEEP
                 ? "state.upcoming.played"
@@ -824,13 +829,14 @@ public abstract class RewardScreen extends Screen {
   }
 
   public static String monthName(int month) {
-    return monthName(month, TextStyle.FULL);
-  }
-
-  public static String monthName(int month, TextStyle textStyle) {
     if (month < 1 || month > 12) {
       return "";
     }
+
+    return Month.of(month).getDisplayName(TextStyle.FULL, selectedLocale());
+  }
+
+  protected static Locale selectedLocale() {
     Locale locale = Locale.getDefault();
     try {
       String languageCode = Minecraft.getInstance().getLanguageManager().getSelected();
@@ -838,7 +844,7 @@ public abstract class RewardScreen extends Screen {
     } catch (RuntimeException exception) {
       // Keep the default locale.
     }
-    return Month.of(month).getDisplayName(textStyle, locale);
+    return locale;
   }
 
   @Override
