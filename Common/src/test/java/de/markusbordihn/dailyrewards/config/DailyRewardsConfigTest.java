@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.markusbordihn.dailyrewards.Constants;
 import de.markusbordihn.dailyrewards.data.config.ClassicView;
+import de.markusbordihn.dailyrewards.data.config.DateFormat;
 import de.markusbordihn.dailyrewards.data.config.JoinReminder;
 import de.markusbordihn.dailyrewards.data.config.TrackSourceMode;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
@@ -56,6 +57,7 @@ class DailyRewardsConfigTest {
           Map.entry("forceScreen", ""),
           Map.entry("allowPlayerScreenSwitch", "false"),
           Map.entry("classicView", "compact"),
+          Map.entry("dateFormat", "day_first"),
           Map.entry("allowPlayerCommand", "true"),
           Map.entry("showUnclaimedRewardsOnPlayerJoin", "true"),
           Map.entry("showRewardMenuOnPlayerJoin", "false"),
@@ -140,6 +142,7 @@ class DailyRewardsConfigTest {
         forceScreen=banner
         allowPlayerScreenSwitch=true
         classicView=overview
+        dateFormat=iso
         allowPlayerCommand=false
         showUnclaimedRewardsOnPlayerJoin=false
         showRewardMenuOnPlayerJoin=true
@@ -165,6 +168,7 @@ class DailyRewardsConfigTest {
     assertEquals(ScreenStyle.BANNER, DailyRewardsConfig.getForcedScreen());
     assertTrue(DailyRewardsConfig.allowPlayerScreenSwitch);
     assertEquals(ClassicView.OVERVIEW, DailyRewardsConfig.getClassicView());
+    assertEquals(DateFormat.ISO, DailyRewardsConfig.getDateFormat());
     assertFalse(DailyRewardsConfig.allowPlayerCommand);
     assertFalse(DailyRewardsConfig.showUnclaimedRewardsOnPlayerJoin);
     assertTrue(DailyRewardsConfig.showRewardMenuOnPlayerJoin);
@@ -243,11 +247,12 @@ class DailyRewardsConfigTest {
   @Test
   @DisplayName("Invalid choice values are reported")
   void invalidChoiceValuesAreReported() throws IOException {
-    this.writeConfig("classicView=fancy\ntrackSource=git\nforceScreen=sideways\n");
+    this.writeConfig("classicView=fancy\ndateFormat=roman\ntrackSource=git\nforceScreen=sideways\n");
 
     DailyRewardsConfig.load();
 
     assertProblemMentions("classicView");
+    assertProblemMentions("dateFormat");
     assertProblemMentions("trackSource");
     assertProblemMentions("forceScreen");
   }
