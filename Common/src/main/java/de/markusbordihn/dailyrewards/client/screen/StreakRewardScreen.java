@@ -140,10 +140,7 @@ public class StreakRewardScreen extends RewardScreen {
   private int getPageStart() {
     int length = this.track.days().size();
     if (this.pageStart < 0) {
-      int focus = this.track.getTodayDayIndex();
-      if (focus < 0) {
-        focus = Math.max(0, this.track.progress() - 1);
-      }
+      int focus = Math.max(0, this.track.getCurrentDayIndex());
       this.pageStart = (focus / PAGE_SIZE) * PAGE_SIZE;
     }
     return Math.max(0, Math.min(this.pageStart, Math.max(0, length - 1)));

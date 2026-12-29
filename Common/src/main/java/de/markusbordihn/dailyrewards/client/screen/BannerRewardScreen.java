@@ -27,7 +27,6 @@ import de.markusbordihn.dailyrewards.data.track.DayState;
 import de.markusbordihn.dailyrewards.data.track.ScreenStyle;
 import de.markusbordihn.dailyrewards.data.track.TrackType;
 import java.time.LocalDate;
-import java.time.format.TextStyle;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -185,10 +184,7 @@ public class BannerRewardScreen extends RewardScreen {
   private int getPageStart() {
     int length = this.track.days().size();
     if (this.pageStart < 0) {
-      int focus = this.track.getTodayDayIndex();
-      if (focus < 0) {
-        focus = Math.max(0, this.track.progress() - 1);
-      }
+      int focus = Math.max(0, this.track.getCurrentDayIndex());
       this.pageStart = (focus / PAGE_SIZE) * PAGE_SIZE;
     }
     return Math.max(0, Math.min(this.pageStart, Math.max(0, length - 1)));
@@ -327,13 +323,7 @@ public class BannerRewardScreen extends RewardScreen {
       LocalDate start = LocalDate.parse(this.track.eventStart());
       LocalDate end = LocalDate.parse(this.track.eventEnd());
       return Component.literal(
-          start.getDayOfMonth()
-              + ". "
-              + monthName(start.getMonthValue(), TextStyle.SHORT)
-              + " - "
-              + end.getDayOfMonth()
-              + ". "
-              + monthName(end.getMonthValue(), TextStyle.SHORT));
+          DateTexts.period(this.data.getDateFormat(), start, end, selectedLocale()));
     } catch (RuntimeException exception) {
       return null;
     }
