@@ -106,6 +106,7 @@ public class ServerNetworkHandler {
     payload.putString(
         NetworkMessages.KEY_CLASSIC_VIEW,
         (testView != null ? testView : DailyRewardsConfig.getClassicView()).id());
+    payload.putString(NetworkMessages.KEY_DATE_FORMAT, DailyRewardsConfig.getDateFormat().id());
     ScreenStyle overrideStyle = testStyle != null ? testStyle : forcedStyle;
 
     LocalDate today = RewardManager.today();

@@ -305,6 +305,33 @@ class MultiDayRewardClientTest extends ClientTestBase {
   }
 
   @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"banner", "streak", "classic"})
+  @DisplayName("A calendar track opens at the reward of today after missed days")
+  void calendarTrackOpensAtTodayAfterMissedDays(String style) throws IOException {
+    String trackId = ABSENCE_TRACK_PREFIX + "calendar";
+    installTrack(
+        trackId,
+        trackJson(
+            "Absence calendar",
+            "monthly",
+            "calendar",
+            TRACK_ONLINE_MINUTES,
+            "\"missed_days\":\"calendar\","
+                + dayRewards(7)
+                + ",\"fill\":{\"mode\":\"repeat\"}"));
+    client.runCommand("dailyrewards debug time set 2030-03-20");
+    reachOnlineTime();
+    openTrackInStyle(trackId, style);
+    awaitClaimAllCount(1);
+    if (!"classic".equals(style)) {
+      assertTrue(
+          isPageButtonVisible(PREVIOUS_PAGE_TOOLTIP_KEY), "The first page is open on March 20");
+    }
+    client.assertLayoutClean();
+    client.saveScreenshot("absence/" + style + "_march_20");
+  }
+
+  @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"streak", "calendar", "classic"})
   @DisplayName("Rewards of several unclaimed days add up in Claim all until it claims them all")
   void unclaimedDaysAddUpUntilClaimAll(String style) throws IOException {
